@@ -14,7 +14,7 @@ import {
   Award,
 } from 'lucide-react';
 import { QUESTIONS, Question } from '@/data/mockData';
-import { groupedCatalogue, SUBJECT_PRESETS, subjectLabel, TOTAL_QUESTIONS, type SubjectMeta } from '@/lib/questions';
+import { groupedCatalogue, SUBJECT_PRESETS, subjectDisplay, subjectLabel, TOTAL_QUESTIONS, type SubjectMeta } from '@/lib/questions';
 import { fetchExamQuestions } from '@/lib/queries';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 
@@ -724,7 +724,7 @@ export default function CbtSimulatorPage() {
               >
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-bold text-emerald-700">
-                    Q{idx + 1} • {q.subject} ({q.year})
+                    Q{idx + 1} • {subjectDisplay(q.subject)} ({q.year})
                   </span>
                   {isCorrect ? (
                     <span className="inline-flex items-center gap-1 font-bold text-emerald-700">

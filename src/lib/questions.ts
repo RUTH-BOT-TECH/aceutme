@@ -8,6 +8,7 @@
 
 import {
   SUBJECT_CATALOGUE,
+  canonicalSubject,
   subjectName as catalogueName,
   getSubject,
   type ExamSlug,
@@ -81,6 +82,15 @@ export function normaliseAlocQuestion(q: AlocQuestion, fallbackSubject?: string)
   };
 }
 
+const EXAM_TYPES = ['JAMB', 'WAEC', 'NECO', 'POST-UTME'] as const;
+
+function toExamType(raw: unknown): Question['examType'] {
+  const up = String(raw ?? 'JAMB').toUpperCase().replace(/_/g, '-');
+  // 'POST_UTME' -> 'POST-UTME'. A blind cast here puts an invalid value into a
+  // union type and the UI prints it as-is.
+  return (EXAM_TYPES as readonly string[]).includes(up) ? (up as Question['examType']) : 'JAMB';
+}
+
 /** Supabase row (snake_case, flat options) → Question. */
 export function rowToQuestion(row: Record<string, unknown>): Question | null {
   const options: Partial<Record<OptionKey, string>> = {};
@@ -102,8 +112,10 @@ export function rowToQuestion(row: Record<string, unknown>): Question | null {
 
   return {
     id: String(row.id),
-    examType: (String(row.exam_type ?? 'JAMB').toUpperCase() as Question['examType']) ?? 'JAMB',
-    subject: typeof row.subject === 'string' ? row.subject : 'general',
+    examType: toExamType(row.exam_type),
+    // Rows written before the catalogue switch carry display names; storing the
+    // slug keeps every downstream filter and badge consistent.
+    subject: subjectToSlug(typeof row.subject === 'string' ? row.subject : 'general'),
     year: Number(row.year) || 0,
     questionText: text,
     options,
@@ -155,7 +167,9 @@ export async function fetchAlocPage(opts: {
   limit?: number;
   cursor?: string;
 }): Promise<QuestionResult> {
-  const res = await fetchAlocQuestions({ ...opts });
+  // ALOC only accepts its own slug — "Use of English" is nowhere in its index,
+  // and passing a display name silently returns an empty page.
+  const res = await fetchAlocQuestions({ ...opts, subject: subjectToSlug(opts.subject) });
 
   if (!res.ok) {
     return {
@@ -170,7 +184,7 @@ export async function fetchAlocPage(opts: {
   }
 
   const questions = res.data
-    .map((q) => normaliseAlocQuestion(q, opts.subject))
+    .map((q) => normaliseAlocQuestion(q, subjectToSlug(opts.subject)))
     .filter((q): q is Question => q !== null);
 
   return { questions, source: 'aloc' };
@@ -199,13 +213,19 @@ export function subjectLabel(slug: string): string {
 /** Backwards-compatible alias used by a few older components. */
 export const SUBJECTS = SUBJECT_CATALOGUE.map((s) => s.slug);
 export function subjectToSlug(subject: string): string {
-  const hit = getSubject(subject);
-  if (hit) return hit.slug;
-  const byName = SUBJECT_CATALOGUE.find(
-    (s) => s.name.toLowerCase() === subject.toLowerCase() || s.alocName.toLowerCase() === subject.toLowerCase(),
-  );
-  return byName ? byName.slug : subject.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  return canonicalSubject(subject);
 }
 export function slugToSubject(slug: string): string {
   return catalogueName(slug);
+}
+
+/**
+ * Human-readable label for whatever a question/subject value happens to be.
+ *
+ * Question.subject is the ALOC slug, but display names still reach the UI from
+ * old rows and from the seed. Accepting both here means the badge can never
+ * print a raw slug like "english-language" at a student.
+ */
+export function subjectDisplay(value: string): string {
+  return catalogueName(value);
 }

@@ -214,6 +214,47 @@ export function getSubject(slug: string): SubjectMeta | undefined {
   return SUBJECT_CATALOGUE.find((s) => s.slug === slug);
 }
 
+/**
+ * Legacy display names that slugifying gets wrong.
+ *
+ * "Use of English" slugifies to `use-of-english`, but ALOC and the catalogue
+ * call it `english-language`. Without this the English seed and any row written
+ * before the catalogue switch become unreachable — they filter as zero.
+ */
+const SUBJECT_ALIASES: Record<string, string> = {
+  'use of english': 'english-language',
+  'english': 'english-language',
+  'english language': 'english-language',
+  'use-of-english': 'english-language',
+  'english studies': 'english-language',
+  'crs': 'crk',
+  'christian religious studies': 'crk',
+  'christian religious knowledge': 'crk',
+  'crk': 'crk',
+  'principles of accounts': 'accounting',
+  'accounts': 'accounting',
+  'literature': 'literature-in-english',
+  'civic': 'civic-education',
+};
+
+/** Resolve any slug, display name, or legacy spelling to a catalogue slug. */
+export function canonicalSubject(value: string): string {
+  const raw = (value ?? '').trim();
+  if (!raw) return raw;
+
+  const lower = raw.toLowerCase();
+  const direct = SUBJECT_CATALOGUE.find(
+    (s) => s.slug === lower || s.name.toLowerCase() === lower || s.alocName.toLowerCase() === lower,
+  );
+  if (direct) return direct.slug;
+
+  const aliased = SUBJECT_ALIASES[lower];
+  if (aliased) return aliased;
+
+  // Already a slug-shaped string we simply don't have a catalogue entry for.
+  return lower.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
 export function subjectName(slug: string): string {
   return getSubject(slug)?.name ?? slug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }

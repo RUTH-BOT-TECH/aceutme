@@ -1,4 +1,4 @@
-import type { Question } from '@/lib/questions';
+import { subjectToSlug, type Question } from '@/lib/questions';
 
 // One Question type for the whole app lives in @/lib/questions.
 // Re-exported here so existing imports keep working.
@@ -25,7 +25,7 @@ export interface LeaderboardEntry {
 
 export { SUBJECTS } from '@/lib/questions';
 
-export const QUESTIONS: Question[] = [
+const SEED_QUESTIONS: Question[] = [
   // Use of English
   {
     id: 'eng-1',
@@ -331,6 +331,17 @@ export const QUESTIONS: Question[] = [
       'The Judiciary (courts and judges) interprets the law and settles disputes.',
   },
 ];
+/**
+ * Subjects are canonicalised to ALOC slugs on export.
+ *
+ * The seed used display names ("Use of English"), while every consumer keys on
+ * the slug ("english-language"). That mismatch made each subject filter return
+ * zero rows, so the CBT fell back to an empty exam even though seeds existed.
+ */
+export const QUESTIONS: Question[] = SEED_QUESTIONS.map((q) => ({
+  ...q,
+  subject: subjectToSlug(q.subject),
+}));
 
 // News is published only when it can be traced to an official source.
 // Empty is the honest default: a wrong cut-off mark can cost a student a year.

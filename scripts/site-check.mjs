@@ -191,11 +191,65 @@ section('Sitemap integrity');
 }
 
 // ── API honesty ─────────────────────────────────────────────────────────────
-section('Question API degrades honestly');
+const CATALOGUE_HTML = await (await fetch(`${BASE}/practice`)).text();
+
+section('Question API serves real questions');
 {
-  const res = await fetch(`${BASE}/api/questions?subject=Mathematics&count=5`);
-  const body = await res.json();
-  ok('API responds', `source=${body.source}, total=${body.total}`);
+  // Guard against the failure this suite used to miss: every route returned 200
+  // while the API answered total=0 for every subject, so the CBT loaded nothing.
+  const seeds = ['english-language', 'mathematics', 'biology', 'chemistry', 'physics', 'government', 'economics'];
+  const empty = [];
+  let sawQuestion = false;
+
+  for (const slug of seeds) {
+    const res = await fetch(`${BASE}/api/questions?subject=${slug}&count=5`);
+    const body = await res.json();
+    const n = body.total ?? 0;
+    if (n > 0) sawQuestion = true;
+    else empty.push(`${slug} (${body.degraded?.reason ?? 'no reason given'})`);
+
+    // The API must answer in slug space, whatever spelling was requested.
+    const subjects = [...new Set((body.questions ?? []).map((q) => q.subject))];
+    const badSubject = subjects.filter((x) => x !== slug);
+    if (badSubject.length) {
+      no(`${slug} returned questions labelled ${JSON.stringify(badSubject)} — subject contract broken`);
+    }
+  }
+
+  empty.length === 0
+    ? ok('every seeded subject returns questions', `${seeds.length}/${seeds.length}`)
+    : no(`subjects returned zero questions: ${empty.join(', ')}`);
+
+  sawQuestion ? ok('the question bank is not empty') : no('the whole question bank is empty');
+}
+
+section('Display names normalise to catalogue slugs');
+{
+  // 'Use of English' slugifies to use-of-english, but the catalogue calls it
+  // english-language. Getting this wrong empties English without an error.
+  const cases = [
+    ['Use of English', 'english-language'],
+    ['Christian Religious Studies', 'crk'],
+    ['Principles of Accounts', 'accounting'],
+    ['Mathematics', 'mathematics'],
+  ];
+
+  for (const [input, want] of cases) {
+    const body = await (await fetch(`${BASE}/api/questions?subject=${encodeURIComponent(input)}&count=3`)).json();
+    const subjects = [...new Set((body.questions ?? []).map((q) => q.subject))];
+    if (body.total > 0 && !subjects.includes(want)) {
+      no(`"${input}" resolved to ${JSON.stringify(subjects)}, expected ${want}`);
+    } else if (body.total === 0) {
+      ok(`"${input}" accepted (no seed rows for ${want})`);
+    } else {
+      ok(`"${input}" → ${want}`);
+    }
+  }
+}
+
+section('Question payload integrity');
+{
+  const body = await (await fetch(`${BASE}/api/questions?subject=english-language&count=60`)).json();
 
   if (body.source === 'local') {
     body.degraded
@@ -205,13 +259,23 @@ section('Question API degrades honestly');
     ok('served from a live source', body.source);
   }
 
-  const allHaveAnswer = (body.questions ?? []).every(
-    (q) => q.correctOption && q.options?.[q.correctOption],
-  );
+  const qs = body.questions ?? [];
+  const allHaveAnswer = qs.every((q) => q.correctOption && q.options?.[q.correctOption]);
   allHaveAnswer ? ok('every returned question has a valid answer') : no('some questions have no valid answer');
 
-  const shapeOk = (body.questions ?? []).every((q) => q.id && q.questionText && q.subject);
+  const shapeOk = qs.every((q) => q.id && q.questionText && q.subject);
   shapeOk ? ok('question shape is complete') : no('question shape incomplete');
+
+  const examOk = qs.every((q) => ['JAMB', 'WAEC', 'NECO', 'POST-UTME'].includes(q.examType));
+  examOk ? ok('examType is always one of the four exam bodies') : no('an invalid examType reached the UI');
+
+  // Question.subject must be a real catalogue slug — not a display name, and not
+  // a slug-shaped string that silently matches nothing.
+  const known = [...CATALOGUE_HTML.matchAll(/href="\/practice\/([a-z0-9-]+)"/g)].map((m) => m[1]);
+  const unknown = [...new Set(qs.map((q) => q.subject))].filter((x) => !known.includes(x));
+  unknown.length === 0
+    ? ok('subject field is a canonical catalogue slug')
+    : no(`subject field is not a catalogue slug: ${JSON.stringify(unknown)}`);
 }
 
 // ── summary ─────────────────────────────────────────────────────────────────

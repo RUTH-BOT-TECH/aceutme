@@ -3,7 +3,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { BookOpen, Search, Eye, EyeOff, MessageSquare, Send } from 'lucide-react';
 import { QUESTIONS, Question } from '@/data/mockData';
-import { groupedCatalogue } from '@/lib/questions';
+import { groupedCatalogue, subjectDisplay } from '@/lib/questions';
 import { fetchQuestionsWithStatus } from '@/lib/queries';
 
 export default function ClassroomPage() {
@@ -52,7 +52,7 @@ export default function ClassroomPage() {
       const matchSearch =
         !search.trim() ||
         q.questionText.toLowerCase().includes(search.toLowerCase()) ||
-        q.subject.toLowerCase().includes(search.toLowerCase());
+        subjectDisplay(q.subject).toLowerCase().includes(search.toLowerCase());
       return matchSubj && matchYear && matchSearch;
     });
   }, [selectedSubject, selectedYear, search, questionsBank]);
@@ -134,7 +134,7 @@ export default function ClassroomPage() {
             >
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="rounded-md bg-emerald-100 px-2.5 py-1 font-bold text-emerald-800">
-                  {q.examType} {q.year} • {q.subject}
+                  {q.examType} {q.year} • {subjectDisplay(q.subject)}
                 </span>
                 <span className="font-semibold text-slate-400">Question #{idx + 1}</span>
               </div>

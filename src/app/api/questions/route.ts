@@ -10,7 +10,10 @@ import {
 
 
 /**
- * GET /api/questions?subject=Mathematics&year=2019&count=20&random=true
+ * GET /api/questions?subject=mathematics&year=2019&count=20&random=true
+ *
+ * `subject` is the ALOC slug. Display names are still accepted and normalised,
+ * because passing "Use of English" to ALOC returns an empty page silently.
  *
  * Resolution order:
  *   1. Supabase cache  (free, instant, survives ALOC being down)
@@ -21,7 +24,8 @@ import {
  */
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
-  const subject = searchParams.get('subject') || 'Use of English';
+  // ALOC slug, never a display name — see src/data/subjects.ts.
+  const subject = searchParams.get('subject') || 'english-language';
   const year = searchParams.get('year');
   const wantRandom = searchParams.get('random') !== 'false';
   const count = Math.min(Math.max(Number(searchParams.get('count')) || 20, 1), 60);
@@ -54,7 +58,7 @@ export async function GET(req: NextRequest) {
   }
 
   // 2 ── ALOC live
-  const live = await fetchAlocPage({ subject, year: yearNum, limit: 15 });
+  const live = await fetchAlocPage({ subject: slug, year: yearNum, limit: 15 });
 
   if (live.questions.length > 0) {
     const pool = wantRandom ? shuffle(live.questions) : live.questions;
@@ -66,7 +70,7 @@ export async function GET(req: NextRequest) {
   }
 
   // 3 ── Local seed, with the real reason surfaced
-  const local = QUESTIONS.filter((q) => q.subject === subject).map((q) => ({
+  const local = QUESTIONS.filter((q) => subjectToSlug(q.subject) === slug).map((q) => ({
     ...q,
     source: 'local' as const,
   }));
