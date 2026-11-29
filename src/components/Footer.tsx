@@ -60,7 +60,7 @@ export default function Footer() {
         </div>
 
         <div className="mt-8 border-t border-emerald-900 pt-6 text-center text-xs text-emerald-300/70">
-          © {new Date().getFullYear()} AceUTME. Empowering Nigerian Scholars.
+          © 2026 AceUTME. Empowering Nigerian Scholars.
         </div>
       </div>
     </footer>
