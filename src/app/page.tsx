@@ -15,6 +15,7 @@ import {
 import { useEffect, useState } from 'react';
 import { NEWS_POSTS } from '@/data/mockData';
 import { fetchLeaderboard, type LeaderboardRow } from '@/lib/queries';
+import { subjectLabel } from '@/lib/questions';
 
 export default function HomePage() {
   // Real results only — the RPC returns opt-in rows and public columns.
@@ -99,12 +100,12 @@ export default function HomePage() {
                 </span>
               </div>
               <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
-                {['Use of English', 'Mathematics', 'Biology', 'Chemistry'].map((subj) => (
+                {['english-language', 'mathematics', 'biology', 'chemistry'].map((subj) => (
                   <div
                     key={subj}
                     className="rounded-xl bg-emerald-950/50 px-3.5 py-2.5 font-medium text-emerald-100 ring-1 ring-white/10"
                   >
-                    {subj}
+                    {subjectLabel(subj)}
                   </div>
                 ))}
               </div>

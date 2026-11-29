@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { SUBJECTS, subjectToSlug } from '@/lib/questions';
+import { SUBJECT_CATALOGUE } from '@/data/subjects';
 import { INSTITUTIONS } from '@/data/institutions';
 
 /**
@@ -10,7 +10,7 @@ import { INSTITUTIONS } from '@/data/institutions';
  * because Google indexes the empty page. Middleware fixes it before render.
  */
 const SCHOOL_SLUGS = new Set(INSTITUTIONS.map((i) => i.slug));
-const SUBJECT_SLUGS = new Set(SUBJECTS.map((s) => subjectToSlug(s)));
+const SUBJECT_SLUGS = new Set(SUBJECT_CATALOGUE.map((s) => s.slug));
 
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;

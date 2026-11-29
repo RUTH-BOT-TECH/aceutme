@@ -1,22 +1,26 @@
 /**
- * One question shape for the whole app.
+ * One question shape for the whole app, plus the normalisers.
  *
- * The app speaks `Question` (A–E options). Anything coming from ALOC or Supabase
- * is normalised here, so the pages never have to know which source answered.
+ * Subject identity is the ALOC `slug` (see src/data/subjects.ts). Getting that
+ * slug wrong is what made the first integration silently return nothing:
+ * "Use of English" is `english-language`, CRS is `crk`.
  */
 
 import {
-  fetchAlocQuestions,
-  isAlocConfigured,
-  type AlocQuestion,
-  type AlocExamType,
-} from './aloc';
+  SUBJECT_CATALOGUE,
+  subjectName as catalogueName,
+  getSubject,
+  type ExamSlug,
+  type SubjectMeta,
+} from '@/data/subjects';
+import { fetchAlocQuestions, isAlocConfigured, type AlocQuestion } from './aloc';
 
 export type OptionKey = 'A' | 'B' | 'C' | 'D' | 'E';
 
 export interface Question {
   id: string;
   examType: 'JAMB' | 'WAEC' | 'NECO' | 'POST-UTME';
+  /** ALOC slug, e.g. 'english-language'. */
   subject: string;
   year: number;
   questionText: string;
@@ -30,50 +34,6 @@ export interface Question {
   topic?: string | null;
   difficulty?: number;
   source?: 'aloc' | 'supabase' | 'local';
-}
-
-/** The seven subjects the CBT screen offers, mapped to ALOC's slugs. */
-export const SUBJECTS = [
-  'Use of English',
-  'Mathematics',
-  'Biology',
-  'Chemistry',
-  'Physics',
-  'Economics',
-  'Government',
-] as const;
-
-export type SubjectName = (typeof SUBJECTS)[number];
-
-export const SUBJECT_SLUGS: Record<string, string> = {
-  'Use of English': 'english',
-  Mathematics: 'mathematics',
-  Biology: 'biology',
-  Chemistry: 'chemistry',
-  Physics: 'physics',
-  Economics: 'economics',
-  Government: 'government',
-  'Agricultural Science': 'agricultural-science',
-  'Literature in English': 'literature-in-english',
-  Commerce: 'commerce',
-  'Principles of Accounts': 'principles-of-accounts',
-  'Christian Religious Studies': 'christian-religious-studies',
-  'Islamic Religious Studies': 'islamic-religious-studies',
-  Geography: 'geography',
-  History: 'history',
-  Government2: 'government',
-  'Further Mathematics': 'further-mathematics',
-  'Computer Studies': 'computer-studies',
-};
-
-/** Reverse: ALOC slug → the label the UI shows. */
-export function slugToSubject(slug: string): string {
-  const hit = Object.entries(SUBJECT_SLUGS).find(([, s]) => s === slug);
-  return hit ? hit[0] : slug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-}
-
-export function subjectToSlug(subject: string): string {
-  return SUBJECT_SLUGS[subject] ?? subject.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
 
 const EXAM_LABEL: Record<string, Question['examType']> = {
@@ -98,7 +58,6 @@ export function normaliseAlocQuestion(q: AlocQuestion, fallbackSubject?: string)
     }
   }
 
-  // A question needs at least two options and an answer that actually exists.
   const keys = Object.keys(options) as OptionKey[];
   if (keys.length < 2) return null;
 
@@ -108,7 +67,7 @@ export function normaliseAlocQuestion(q: AlocQuestion, fallbackSubject?: string)
   return {
     id: String(q.id),
     examType: EXAM_LABEL[String(q.examType).toLowerCase()] ?? 'JAMB',
-    subject: fallbackSubject ?? (q.subject ? slugToSubject(q.subject) : 'General'),
+    subject: fallbackSubject ?? (q.subject ? String(q.subject) : 'general'),
     year: Number(q.year) || 0,
     questionText: q.text.trim(),
     options,
@@ -125,7 +84,13 @@ export function normaliseAlocQuestion(q: AlocQuestion, fallbackSubject?: string)
 /** Supabase row (snake_case, flat options) → Question. */
 export function rowToQuestion(row: Record<string, unknown>): Question | null {
   const options: Partial<Record<OptionKey, string>> = {};
-  const map: Record<OptionKey, string> = { A: 'option_a', B: 'option_b', C: 'option_c', D: 'option_d', E: 'option_e' };
+  const map: Record<OptionKey, string> = {
+    A: 'option_a',
+    B: 'option_b',
+    C: 'option_c',
+    D: 'option_d',
+    E: 'option_e',
+  };
   for (const [key, col] of Object.entries(map) as [OptionKey, string][]) {
     const v = row[col];
     if (typeof v === 'string' && v.trim()) options[key] = v.trim();
@@ -138,7 +103,7 @@ export function rowToQuestion(row: Record<string, unknown>): Question | null {
   return {
     id: String(row.id),
     examType: (String(row.exam_type ?? 'JAMB').toUpperCase() as Question['examType']) ?? 'JAMB',
-    subject: typeof row.subject === 'string' ? slugToSubject(row.subject) : 'General',
+    subject: typeof row.subject === 'string' ? row.subject : 'general',
     year: Number(row.year) || 0,
     questionText: text,
     options,
@@ -157,7 +122,7 @@ export function questionToRow(q: Question) {
   return {
     external_id: q.id,
     exam_type: q.examType,
-    subject: subjectToSlug(q.subject),
+    subject: q.subject,
     year: q.year,
     question_text: q.questionText,
     option_a: q.options.A ?? null,
@@ -171,34 +136,36 @@ export function questionToRow(q: Question) {
     image_url: q.imageUrl ?? null,
     topic: q.topic ?? null,
     difficulty_score: q.difficulty ?? null,
-    source: q.source,
+    source: q.source ?? 'aloc',
   };
 }
 
 export interface QuestionResult {
   questions: Question[];
   source: Question['source'];
-  /** Present when a live source was expected but could not answer. */
   degraded?: { reason: string; message: string; missingKey?: boolean };
 }
 
 /** Pull one page of questions straight from ALOC (server side only). */
 export async function fetchAlocPage(opts: {
   subject: string;
-  examType?: AlocExamType;
+  examType?: ExamSlug;
   year?: number;
   random?: boolean;
   limit?: number;
   cursor?: string;
 }): Promise<QuestionResult> {
-  const slug = subjectToSlug(opts.subject);
-  const res = await fetchAlocQuestions({ ...opts, subject: slug });
+  const res = await fetchAlocQuestions({ ...opts });
 
   if (!res.ok) {
     return {
       questions: [],
       source: 'aloc',
-      degraded: { reason: res.reason ?? 'network', message: res.message ?? 'ALOC did not answer.', missingKey: res.reason === 'no_key' },
+      degraded: {
+        reason: res.reason ?? 'network',
+        message: res.message ?? 'ALOC did not answer.',
+        missingKey: res.reason === 'no_key',
+      },
     };
   }
 
@@ -212,4 +179,33 @@ export async function fetchAlocPage(opts: {
 export function alocKeyState(): { configured: boolean; missing: boolean } {
   const configured = isAlocConfigured();
   return { configured, missing: !configured };
+}
+
+// ── catalogue re-exports, so pages import from one place ──────────────────
+export {
+  SUBJECT_CATALOGUE,
+  getSubject,
+  groupedCatalogue,
+  SUBJECT_PRESETS,
+  TOTAL_QUESTIONS,
+} from '@/data/subjects';
+export type { SubjectMeta, ExamSlug };
+
+/** Display name for a subject slug. */
+export function subjectLabel(slug: string): string {
+  return catalogueName(slug);
+}
+
+/** Backwards-compatible alias used by a few older components. */
+export const SUBJECTS = SUBJECT_CATALOGUE.map((s) => s.slug);
+export function subjectToSlug(subject: string): string {
+  const hit = getSubject(subject);
+  if (hit) return hit.slug;
+  const byName = SUBJECT_CATALOGUE.find(
+    (s) => s.name.toLowerCase() === subject.toLowerCase() || s.alocName.toLowerCase() === subject.toLowerCase(),
+  );
+  return byName ? byName.slug : subject.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+export function slugToSubject(slug: string): string {
+  return catalogueName(slug);
 }

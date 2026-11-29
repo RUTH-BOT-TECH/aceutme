@@ -21,14 +21,25 @@ import { createClient } from '@supabase/supabase-js';
 
 const ALOC_BASE = 'https://dev.aloc.com.ng/api/v1';
 
+// Exact ALOC slugs. These are NOT display names — "Use of English" is
+// `english-language`, CRS is `crk`. Wrong slugs is why the first integration
+// returned nothing. Verify with: node scripts/refresh-catalogue.mjs
 const DEFAULT_SUBJECTS = [
-  'english',
+  'english-language',
+  'government',
+  'accounting',
   'mathematics',
-  'biology',
   'chemistry',
   'physics',
+  'crk',
+  'commerce',
   'economics',
-  'government',
+  'literature-in-english',
+  'geography',
+  'civic-education',
+  'biology',
+  'insurance',
+  'history',
 ];
 
 // ── args ────────────────────────────────────────────────────────────────────
@@ -40,7 +51,9 @@ const args = Object.fromEntries(
 );
 
 const subjects = (args.subjects ?? DEFAULT_SUBJECTS.join(',')).split(',').map((s) => s.trim()).filter(Boolean);
-const examType = args.exam ?? 'jamb';
+// ALOC stores each exam body separately. syncing only jamb would silently
+// skip the WAEC/NECO/Post-UTME banks that hold ~4,000 questions.
+const examTypes = (args.exam ?? 'jamb,waec,neco,post_utme').split(',').map((e) => e.trim()).filter(Boolean);
 const dryRun = args['dry-run'] === 'true';
 const includePassages = args.passages === 'true';
 const pagesPerSubject = Number(args.pages ?? 40);
@@ -145,7 +158,7 @@ const log = (m) => console.log(m);
 
 // ── main ────────────────────────────────────────────────────────────────────
 log('\n┌─ AceUTME · ALOC question sync ─────────────────────────────');
-log(`│ exam     : ${examType}`);
+log(`│ exams    : ${examTypes.join(', ')}`);
 log(`│ subjects : ${subjects.join(', ')}`);
 log(`│ years    : ${years ? years.join(', ') : 'all'}`);
 log(`│ dry run  : ${dryRun}`);
@@ -159,18 +172,20 @@ let creditsLeft;
 for (const subject of subjects) {
   log(`▶ ${subject}`);
 
+  let page = 0;
+
+  for (const currentExam of examTypes) {
   // If explicit years are given, loop them; otherwise page through the whole subject.
   const requests = years ? years.map((y) => ({ year: y })) : Array.from({ length: pagesPerSubject }, () => ({}));
 
   let cursor = null;
-  let page = 0;
 
   for (const req of requests) {
     for (let hop = 0; hop < 12; hop++) {
       page++;
       const res = await aloc('/questions', {
         subject,
-        examType,
+        examType: currentExam,
         year: req.year,
         cursor: cursor ?? undefined,
         limit: 15,
@@ -214,8 +229,9 @@ for (const subject of subjects) {
     if (page % 10 === 0) log(`  … ${page} pages, ${totalSaved} rows saved`);
   }
 
-  log(`  ✓ ${subject} done`);
+  log(`  ✓ ${subject} / ${currentExam} done`);
   await sleep(2100);
+  }
 }
 
 log('\n══════════════════════════════════════════════════════════');

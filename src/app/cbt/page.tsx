@@ -13,7 +13,8 @@ import {
   Play,
   Award,
 } from 'lucide-react';
-import { QUESTIONS, SUBJECTS, Question } from '@/data/mockData';
+import { QUESTIONS, Question } from '@/data/mockData';
+import { groupedCatalogue, SUBJECT_PRESETS, subjectLabel, TOTAL_QUESTIONS, type SubjectMeta } from '@/lib/questions';
 import { fetchExamQuestions } from '@/lib/queries';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 
@@ -22,16 +23,17 @@ type Phase = 'setup' | 'exam' | 'results';
 export default function CbtSimulatorPage() {
   const [phase, setPhase] = useState<Phase>('setup');
   const [studentName, setStudentName] = useState('Scholar');
+  // ALOC slugs, not display names.
   const [selectedSubjects, setSelectedSubjects] = useState<string[]>([
-    'Use of English',
-    'Mathematics',
-    'Biology',
-    'Chemistry',
+    'english-language',
+    'mathematics',
+    'biology',
+    'chemistry',
   ]);
   const [durationMinutes, setDurationMinutes] = useState(20);
 
   // Exam state
-  const [activeSubject, setActiveSubject] = useState<string>('Use of English');
+  const [activeSubject, setActiveSubject] = useState<string>('english-language');
   const [currentIndexInSubject, setCurrentIndexInSubject] = useState(0);
   const [answers, setAnswers] = useState<Record<string, 'A' | 'B' | 'C' | 'D' | 'E'>>({});
   const [flagged, setFlagged] = useState<Record<string, boolean>>({});
@@ -45,6 +47,7 @@ export default function CbtSimulatorPage() {
   // Opt-in leaderboard. Off by default; the student chooses.
   const [publishScore, setPublishScore] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [perSubject, setPerSubject] = useState<{ subject: string; questions: number; source: string }[]>([]);
 
   // Load one subject at a time from the server — never ship the whole bank.
   useEffect(() => {
@@ -56,8 +59,12 @@ export default function CbtSimulatorPage() {
       .then((res) => {
         if (cancelled) return;
         setBankSource(res.source ?? 'local');
+        setPerSubject(res.perSubject);
         if (res.questions.length > 0) {
           setQuestionsBank(res.questions);
+          // If one subject of four is empty, say which one rather than
+          // letting it vanish from the exam.
+          setLoadError(res.degraded ? res.degraded.message : null);
         } else if (res.degraded) {
           setLoadError(res.degraded.message);
         }
@@ -105,7 +112,7 @@ export default function CbtSimulatorPage() {
   }, [phase, secondsLeft]);
 
   const toggleSubject = (subj: string) => {
-    if (subj === 'Use of English') return; // Compulsory in JAMB
+    if (subj === 'english-language') return; // Compulsory in JAMB
     setSelectedSubjects((prev) => {
       if (prev.includes(subj)) {
         return prev.filter((s) => s !== subj);
@@ -216,7 +223,7 @@ export default function CbtSimulatorPage() {
                 JAMB UTME CBT Simulator
               </h1>
               <p className="text-sm text-slate-600">
-                Select up to 4 subjects (Use of English is compulsory) and test yourself under real exam conditions.
+                Pick up to four subjects — English Language is compulsory — and sit a timed mock on real past questions.
               </p>
             </div>
           </div>
@@ -265,36 +272,103 @@ export default function CbtSimulatorPage() {
           </div>
 
           <div className="mt-6">
-            <label className="block text-sm font-bold text-slate-700">
-              Select Subjects ({selectedSubjects.length}/4 selected)
-            </label>
-            <div className="mt-2.5 grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {SUBJECTS.map((subj) => {
-                const isSelected = selectedSubjects.includes(subj);
-                const isCompulsory = subj === 'Use of English';
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <label className="block text-sm font-bold text-slate-700">
+                Select Subjects ({selectedSubjects.length}/4 selected)
+              </label>
+              <span className="text-xs text-slate-500">
+                {TOTAL_QUESTIONS.toLocaleString()} questions across {groupedCatalogue().reduce((n, g) => n + g.subjects.length, 0)} subjects
+              </span>
+            </div>
+
+            {loadError ? (
+              <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/70 p-3">
+                <p className="text-xs font-bold text-amber-900">Some questions could not be loaded</p>
+                <p className="mt-0.5 text-xs leading-relaxed text-amber-800">{loadError}</p>
+                {perSubject.some((p) => p.questions === 0) ? (
+                  <p className="mt-1.5 text-xs text-amber-800">
+                    Empty: {perSubject.filter((p) => p.questions === 0).map((p) => subjectLabel(p.subject)).join(', ')}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+
+            {/* One-tap combinations, the way students actually register */}
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              {SUBJECT_PRESETS.map((preset) => {
+                const active = preset.subjects.every((x) => selectedSubjects.includes(x));
                 return (
                   <button
-                    key={subj}
+                    key={preset.id}
                     type="button"
-                    onClick={() => toggleSubject(subj)}
-                    className={`flex items-center justify-between rounded-xl border px-3.5 py-3 text-left text-sm font-semibold transition ${
-                      isSelected
-                        ? 'border-emerald-600 bg-emerald-50 text-emerald-900'
-                        : 'border-slate-200 bg-white text-slate-700 hover:border-emerald-300'
+                    onClick={() => {
+                      setSelectedSubjects([...preset.subjects]);
+                      setActiveSubject(preset.subjects[0]);
+                    }}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                      active
+                        ? 'bg-emerald-700 text-white'
+                        : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50'
                     }`}
                   >
-                    <span>{subj}</span>
-                    {isCompulsory && (
-                      <span className="rounded bg-emerald-200 px-1.5 py-0.5 text-[10px] font-bold text-emerald-900">
-                        REQ
-                      </span>
-                    )}
+                    {preset.label}
                   </button>
                 );
               })}
             </div>
-          </div>
 
+            <div className="mt-4 space-y-4">
+              {groupedCatalogue().map((group) => (
+                <div key={group.key}>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                    {group.label}
+                    <span className="ml-1.5 font-normal normal-case tracking-normal text-slate-400">
+                      — {group.blurb}
+                    </span>
+                  </p>
+                  <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {group.subjects.map((subj: SubjectMeta) => {
+                      const isSelected = selectedSubjects.includes(subj.slug);
+                      const isCompulsory = subj.slug === 'english-language';
+                      const atLimit = selectedSubjects.length >= 4 && !isSelected;
+                      return (
+                        <button
+                          key={subj.slug}
+                          type="button"
+                          disabled={atLimit}
+                          onClick={() => toggleSubject(subj.slug)}
+                          className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-sm font-semibold transition ${
+                            isSelected
+                              ? 'border-emerald-600 bg-emerald-50 text-emerald-900'
+                              : atLimit
+                              ? 'cursor-not-allowed border-slate-100 bg-slate-50 text-slate-400'
+                              : 'border-slate-200 bg-white text-slate-700 hover:border-emerald-300'
+                          }`}
+                        >
+                          <span className="min-w-0">
+                            <span className="block truncate">{subj.name}</span>
+                            <span className="block text-[11px] font-normal text-slate-500">
+                              {(() => {
+                                const loaded = perSubject.find((p) => p.subject === subj.slug)?.questions;
+                                return loaded
+                                  ? `${loaded} loaded`
+                                  : `${subj.questionCount.toLocaleString()} in bank · ${subj.minYear}–${subj.maxYear}`;
+                              })()}
+                            </span>
+                          </span>
+                          {isCompulsory ? (
+                            <span className="shrink-0 rounded bg-emerald-200 px-1.5 py-0.5 text-[10px] font-bold text-emerald-900">
+                              REQ
+                            </span>
+                          ) : null}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
           <div className="mt-8 flex items-center justify-between border-t border-slate-100 pt-6">
             <p className="text-xs text-slate-500">
               Total Questions: <strong>{allExamQuestions.length}</strong> across{' '}

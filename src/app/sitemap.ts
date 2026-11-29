@@ -1,5 +1,5 @@
 import type { MetadataRoute } from 'next';
-import { SUBJECTS, subjectToSlug } from '@/lib/questions';
+import { SUBJECT_CATALOGUE } from '@/data/subjects';
 import { INSTITUTIONS } from '@/data/institutions';
 
 const BASE = process.env.NEXT_PUBLIC_SITE_URL || 'https://aceutme-ng.vercel.app';
@@ -22,8 +22,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     }),
   );
 
-  const subjects: MetadataRoute.Sitemap = SUBJECTS.map((s) => ({
-    url: `${BASE}/practice/${subjectToSlug(s)}`,
+  const subjects: MetadataRoute.Sitemap = SUBJECT_CATALOGUE.map((s) => ({
+    url: `${BASE}/practice/${s.slug}`,
     lastModified: now,
     changeFrequency: 'weekly',
     priority: 0.9,

@@ -35,6 +35,24 @@ async function get(path) {
   return { status: res.status, text };
 }
 
+const ALL_SUBJECTS = [
+  'english-language',
+  'government',
+  'accounting',
+  'mathematics',
+  'chemistry',
+  'physics',
+  'crk',
+  'commerce',
+  'economics',
+  'literature-in-english',
+  'geography',
+  'civic-education',
+  'biology',
+  'insurance',
+  'history',
+];
+
 const VALID_ROUTES = [
   '/',
   '/cbt',
@@ -48,14 +66,15 @@ const VALID_ROUTES = [
   '/schools/oau',
   '/schools/yabatech',
   '/practice',
-  '/practice/english',
-  '/practice/mathematics',
-  '/practice/physics',
+  ...ALL_SUBJECTS.map((s) => '/practice/' + s),
   '/sitemap.xml',
   '/robots.txt',
 ];
 
 const INVALID_ROUTES = ['/schools/notreal', '/schools/harvard', '/practice/nope', '/practice/astrology'];
+
+// A subject the app used to advertise but which does not exist in the catalogue.
+const RETIRED_ROUTES = ['/practice/english', '/practice/use-of-english'];
 
 // Content that must never appear — invented leaders, invented news, fake promos.
 const FORBIDDEN = [
@@ -84,6 +103,27 @@ for (const path of INVALID_ROUTES) {
   status === 404 ? ok(path) : no(path, `got ${status} — soft 404`);
 }
 
+// ── retired slugs must 404 ─────────────────────────────────────────────────
+section('Retired subject slugs return 404');
+for (const path of RETIRED_ROUTES) {
+  const { status } = await get(path);
+  status === 404 ? ok(path) : no(path, `got ${status} — should be gone`);
+}
+
+// ── all subjects reachable from the index ──────────────────────────────────
+section('Subject index lists the whole catalogue');
+{
+  const { text } = await get('/practice');
+  let missing = 0;
+  for (const slug of ALL_SUBJECTS) {
+    if (!text.includes('/practice/' + slug)) {
+      missing++;
+      no('subject index missing ' + slug);
+    }
+  }
+  if (missing === 0) ok('all ' + ALL_SUBJECTS.length + ' subjects linked from /practice');
+}
+
 // ── forbidden content ───────────────────────────────────────────────────────
 section('No invented content anywhere');
 for (const path of ['/', '/news', '/dashboard', '/classroom']) {
@@ -109,7 +149,7 @@ section('Structured data for search engines');
   qs >= 3 ? ok('FAQ has multiple questions', `${qs}`) : no('FAQ too thin', `${qs} questions`);
 }
 {
-  const { text } = await get('/practice/english');
+  const { text } = await get('/practice/english-language');
   text.includes('"@type":"LearningResource"')
     ? ok('subject page has LearningResource schema')
     : no('subject page missing schema');

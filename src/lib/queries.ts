@@ -18,6 +18,13 @@ interface ApiResponse {
   degraded?: { reason: string; message: string; missingKey?: boolean };
 }
 
+export interface SubjectLoadReport {
+  subject: string;
+  questions: number;
+  source: string;
+  degraded?: { reason: string; message: string };
+}
+
 async function getQuestions(opts: {
   subject?: string;
   year?: number | string;
@@ -55,24 +62,48 @@ async function getQuestions(opts: {
  */
 export async function fetchExamQuestions(
   subjects: string[],
-  opts: { count?: number; year?: number | string; onProgress?: (loaded: number, total: number) => void } = {},
-): Promise<QuestionResult> {
+  opts: { count?: number; year?: number | string } = {},
+): Promise<QuestionResult & { perSubject: SubjectLoadReport[] }> {
   const perSubject = opts.count ?? 40;
 
   const results = await Promise.all(
-    subjects.map((subject) => getQuestions({ subject, year: opts.year, count: perSubject })),
+    subjects.map(async (subject) => ({
+      subject,
+      body: await getQuestions({ subject, year: opts.year, count: perSubject }),
+    })),
   );
 
-  opts.onProgress?.(subjects.length, subjects.length);
+  const questions = results.flatMap((r) => r.body.questions);
 
-  const questions = results.flatMap((r) => r.questions);
-  const firstDegraded = results.find((r) => r.degraded)?.degraded;
-  const source = results.every((r) => r.source === 'local') ? 'local' : results[0]?.source ?? 'local';
+  // Report EVERY subject that came back empty, not just the first.
+  // A subject silently disappearing from the exam is the bug this prevents.
+  const perSubjectReport: SubjectLoadReport[] = results.map((r) => ({
+    subject: r.subject,
+    questions: r.body.questions.length,
+    source: r.body.source,
+    degraded: r.body.degraded,
+  }));
+
+  const empties = perSubjectReport.filter((r) => r.questions === 0);
+  const degraded =
+    empties.length > 0
+      ? {
+          reason: empties[0].degraded?.reason ?? 'empty',
+          message:
+            `${empties.map((e) => e.subject).join(', ')} returned no questions. ` +
+            (empties[0].degraded?.message ?? ''),
+        }
+      : undefined;
+
+  const source = results.every((r) => r.body.source === 'local')
+    ? 'local'
+    : results[0]?.body.source ?? 'local';
 
   return {
     questions,
     source: source as Question['source'],
-    degraded: firstDegraded,
+    degraded,
+    perSubject: perSubjectReport,
   };
 }
 

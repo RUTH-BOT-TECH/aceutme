@@ -1,33 +1,47 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { BookOpen, Clock, ExternalLink } from 'lucide-react';
-import { SUBJECTS, subjectToSlug } from '@/lib/questions';
+import { BookOpen, Clock, ExternalLink, Layers } from 'lucide-react';
+import { SUBJECT_CATALOGUE, getSubject, subjectLabel } from '@/lib/questions';
 
 /**
- * SEO landing page: /practice/[subject]
- * Targets searches like "JAMB mathematics past questions practice".
+ * SEO landing page: /practice/[slug]
+ * One page per subject in the real ALOC catalogue — these are the pages that
+ * get found for "JAMB mathematics past questions" style searches.
  */
 
 const SUBJECT_BLURB: Record<string, string> = {
-  'Use of English':
-    'Comprehension passages, synonyms and antonyms, sentence interpretation, oral forms and lexis. The one subject every UTME candidate writes, and the one most students under-practise.',
-  Mathematics:
-    'Number bases, indices and logarithms, polynomials, plane geometry, trigonometry, statistics and probability. JAMB rewards speed here, so practise against the clock.',
-  Biology:
+  'english-language':
+    'Comprehension passages, synonyms and antonyms, sentence interpretation, oral forms and lexis. Every UTME candidate writes it, and it is the subject students under-practise most.',
+  mathematics:
+    'Number bases, indices and logarithms, polynomials, plane geometry, trigonometry, statistics and probability. Speed matters here, so practise against the clock.',
+  biology:
     'Cell biology, genetics, ecology, nutrition, transport systems and evolution. Heavy on recall — repetition is the whole strategy.',
-  Chemistry:
+  chemistry:
     'Atomic structure, chemical bonding, stoichiometry, acids and bases, organic chemistry and electrochemistry. Diagram and calculation questions are common.',
-  Physics:
+  physics:
     'Mechanics, waves, electricity, magnetism, optics and modern physics. Most questions need a formula applied, not memorised.',
-  Economics:
+  economics:
     'Demand and supply, elasticity, market structures, national income, money and banking. Definitions carry a lot of marks.',
-  Government:
+  government:
     'Constitutional concepts, federalism, separation of powers, political parties and Nigerian political history. Dates and documents matter.',
+  accounting:
+    'Double entry, trial balance, final accounts, depreciation, partnership and company accounts. Work the numbers, do not just read them.',
+  commerce:
+    'Trade, business units, finance, insurance, warehousing and marketing. Heavy on definition and structure.',
+  crk: 'Old and New Testament narrative, the Gospels, Acts and the Epistles. Named-answer questions reward precise recall.',
+  'literature-in-english':
+    'Drama, prose and poetry — including set texts. Read the passage before the question; the answer is usually in the extract.',
+  geography: 'Map reading, physical geography, climate, population and regional studies. Map work is where marks are won and lost.',
+  'civic-education':
+    'Citizenship, rights and duties, democracy, the rule of law and national values. Increasingly required alongside Government.',
+  insurance:
+    'Risk, indemnity, premiums, policy types and claims. Definition-heavy and easy to score on if you know the terms.',
+  history: 'Nigerian and West African history, colonial rule and independence movements. Dates and sequences carry the marks.',
 };
 
 export function generateStaticParams() {
-  return SUBJECTS.map((subject) => ({ subject: subjectToSlug(subject) }));
+  return SUBJECT_CATALOGUE.map((s) => ({ subject: s.slug }));
 }
 
 export async function generateMetadata({
@@ -36,34 +50,37 @@ export async function generateMetadata({
   params: Promise<{ subject: string }>;
 }): Promise<Metadata> {
   const { subject: slug } = await params;
-  const match = SUBJECTS.find((s) => subjectToSlug(s) === slug);
-  if (!match) return { title: 'Subject not found — AceUTME' };
+  const s = getSubject(slug);
+  if (!s) return { title: 'Subject not found — AceUTME' };
 
-  const title = `JAMB ${match} Past Questions — Free CBT Practice | AceUTME`;
-  const description = `Practise free, timed JAMB ${match} past questions with instant scoring. No sign-up, no install, works on any phone.`;
+  const title = `${s.name} Past Questions — Free CBT Practice | AceUTME`;
+  const description = `Practise ${s.questionCount.toLocaleString()} verified ${s.name} past questions (${s.minYear}–${s.maxYear}) with a timed CBT simulator and instant scoring. No sign-up, no install.`;
 
   return {
     title,
     description,
-    alternates: { canonical: `/practice/${slug}` },
+    alternates: { canonical: `/practice/${s.slug}` },
     openGraph: { title, description, type: 'website' },
   };
 }
 
 export default async function SubjectPage({ params }: { params: Promise<{ subject: string }> }) {
   const { subject: slug } = await params;
-  const match = SUBJECTS.find((s) => subjectToSlug(s) === slug);
-  if (!match) notFound();
+  const s = getSubject(slug);
+  if (!s) notFound();
 
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'LearningResource',
-    name: `JAMB ${match} Past Questions Practice`,
+    name: `${s.name} past questions`,
     learningResourceType: 'Practice problems',
     educationalLevel: 'Senior secondary / tertiary entry',
-    about: match,
+    about: s.name,
     isAccessibleForFree: true,
+    numberOfItems: s.questionCount,
   };
+
+  const related = SUBJECT_CATALOGUE.filter((x) => x.category === s.category && x.slug !== s.slug).slice(0, 6);
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
@@ -73,27 +90,49 @@ export default async function SubjectPage({ params }: { params: Promise<{ subjec
         <Link href="/" className="hover:text-emerald-700">
           Home
         </Link>{' '}
-        / <span className="text-slate-700">{match}</span>
+        /{' '}
+        <Link href="/practice" className="hover:text-emerald-700">
+          Practice
+        </Link>{' '}
+        / <span className="text-slate-700">{s.name}</span>
       </nav>
 
       <h1 className="mt-4 flex items-center gap-2.5 text-2xl font-extrabold text-slate-900 sm:text-3xl">
         <BookOpen className="h-7 w-7 text-emerald-700" />
-        JAMB {match} Past Questions
+        {s.name} Past Questions
       </h1>
-      <p className="mt-3 text-sm leading-relaxed text-slate-600">{SUBJECT_BLURB[match]}</p>
+
+      <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
+        <span className="rounded-md bg-emerald-100 px-2 py-1 text-emerald-800">
+          {s.questionCount.toLocaleString()} questions
+        </span>
+        <span className="rounded-md bg-slate-100 px-2 py-1 text-slate-700">
+          {s.minYear}–{s.maxYear}
+        </span>
+        {s.exams.map((e) => (
+          <span key={e} className="rounded-md bg-slate-100 px-2 py-1 text-slate-700">
+            {e === 'post_utme' ? 'Post-UTME' : e.toUpperCase()}
+          </span>
+        ))}
+      </div>
+
+      <p className="mt-4 text-sm leading-relaxed text-slate-600">
+        {SUBJECT_BLURB[s.slug] ??
+          `Practise ${s.name} past questions from real examination papers, with a timer and instant scoring.`}
+      </p>
 
       <div className="mt-6 flex flex-wrap gap-3">
         <Link
           href="/cbt"
           className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-800"
         >
-          <Clock className="h-4 w-4" /> Start {match} practice
+          <Clock className="h-4 w-4" /> Start {s.name} practice
         </Link>
         <Link
           href="/classroom"
           className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50"
         >
-          Browse with answers
+          <Layers className="h-4 w-4" /> Browse with answers
         </Link>
       </div>
 
@@ -101,37 +140,39 @@ export default async function SubjectPage({ params }: { params: Promise<{ subjec
         <h2 className="text-base font-extrabold text-slate-900">How to use this</h2>
         <ol className="mt-3 space-y-2 text-sm leading-relaxed text-slate-600">
           <li>
-            <span className="font-bold text-slate-900">1.</span> Take one timed set of 20 questions.
-            Use the clock — speed is half of what a CBT screening tests.
+            <span className="font-bold text-slate-900">1.</span> Take one timed set of 20 questions. Use
+            the clock — speed is half of what a CBT screening tests.
           </li>
           <li>
-            <span className="font-bold text-slate-900">2.</span> Review every wrong answer before
-            starting the next set. Practising wrong answers you never revisit teaches nothing.
+            <span className="font-bold text-slate-900">2.</span> Review every wrong answer before starting
+            the next set. Practising wrong answers you never revisit teaches nothing.
           </li>
           <li>
-            <span className="font-bold text-slate-900">3.</span> Come back the next day. Twenty
-            questions a night for a month beats one long weekend.
+            <span className="font-bold text-slate-900">3.</span> Come back the next day. Twenty questions a
+            night for a month beats one long weekend.
           </li>
         </ol>
       </section>
 
-      <section className="mt-6">
-        <h2 className="text-base font-extrabold text-slate-900">Other subjects</h2>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {SUBJECTS.filter((s) => s !== match).map((s) => (
-            <Link
-              key={s}
-              href={`/practice/${subjectToSlug(s)}`}
-              className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:border-emerald-300 hover:text-emerald-700"
-            >
-              {s}
-            </Link>
-          ))}
-        </div>
-      </section>
+      {related.length > 0 ? (
+        <section className="mt-6">
+          <h2 className="text-base font-extrabold text-slate-900">Related subjects</h2>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {related.map((x) => (
+              <Link
+                key={x.slug}
+                href={`/practice/${x.slug}`}
+                className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:border-emerald-300 hover:text-emerald-700"
+              >
+                {x.name}
+              </Link>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       <p className="mt-8 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs leading-relaxed text-slate-600">
-        These are JAMB UTME past-question style practice sets, not advance notice of any exam. Read the{' '}
+        These are past-question style practice sets, not advance notice of any examination. Read the{' '}
         <Link href="/legal" className="font-semibold text-emerald-700 underline">
           full disclaimer
         </Link>{' '}

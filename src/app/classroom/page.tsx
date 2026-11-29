@@ -2,7 +2,8 @@
 
 import { useState, useMemo, useEffect } from 'react';
 import { BookOpen, Search, Eye, EyeOff, MessageSquare, Send } from 'lucide-react';
-import { QUESTIONS, SUBJECTS, Question } from '@/data/mockData';
+import { QUESTIONS, Question } from '@/data/mockData';
+import { groupedCatalogue } from '@/lib/questions';
 import { fetchQuestionsWithStatus } from '@/lib/queries';
 
 export default function ClassroomPage() {
@@ -99,10 +100,14 @@ export default function ClassroomPage() {
           className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium focus:border-emerald-600 focus:outline-none"
         >
           <option value="All">All Subjects</option>
-          {SUBJECTS.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
+          {groupedCatalogue().map((group) => (
+            <optgroup key={group.key} label={group.label}>
+              {group.subjects.map((subj) => (
+                <option key={subj.slug} value={subj.slug}>
+                  {subj.name} ({subj.questionCount.toLocaleString()})
+                </option>
+              ))}
+            </optgroup>
           ))}
         </select>
 
