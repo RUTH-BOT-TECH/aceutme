@@ -1,47 +1,124 @@
 import { supabase, isSupabaseConfigured } from './supabase';
-import { QUESTIONS, NEWS_POSTS, Question, NewsPost } from '@/data/mockData';
+import { QUESTIONS } from '@/data/mockData';
+import type { Question, QuestionResult } from './questions';
 
-export async function fetchQuestions(): Promise<Question[]> {
-  if (!isSupabaseConfigured || !supabase) return QUESTIONS;
+/**
+ * Question loading.
+ *
+ * The old version fetched the whole bank once and filtered in the browser. That
+ * works for 22 questions and collapses at 5,000 — you cannot ship the entire
+ * database to every phone. Everything here asks the server for one subject at a
+ * time instead, and the server decides whether Supabase or ALOC answers.
+ */
 
-  const { data, error } = await supabase
-    .from('questions')
-    .select('*')
-    .order('year', { ascending: false });
-
-  if (error || !data || data.length === 0) return QUESTIONS;
-
-  return data.map((row) => ({
-    id: row.id,
-    examType: row.exam_type as 'JAMB' | 'WAEC' | 'NECO',
-    subject: row.subject,
-    year: row.year,
-    questionText: row.question_text,
-    options: {
-      A: row.option_a,
-      B: row.option_b,
-      C: row.option_c,
-      D: row.option_d,
-    },
-    correctOption: row.correct_option as 'A' | 'B' | 'C' | 'D',
-    explanation: row.explanation,
-  }));
+interface ApiResponse {
+  source: 'supabase' | 'aloc' | 'local';
+  total: number;
+  questions: Question[];
+  degraded?: { reason: string; message: string; missingKey?: boolean };
 }
 
-export async function fetchNewsPosts(): Promise<NewsPost[]> {
-  if (!isSupabaseConfigured || !supabase) return NEWS_POSTS;
+async function getQuestions(opts: {
+  subject?: string;
+  year?: number | string;
+  count?: number;
+  random?: boolean;
+}): Promise<ApiResponse> {
+  const params = new URLSearchParams();
+  if (opts.subject) params.set('subject', opts.subject);
+  if (opts.year && opts.year !== 'All') params.set('year', String(opts.year));
+  if (opts.count) params.set('count', String(opts.count));
+  if (opts.random === false) params.set('random', 'false');
+
+  try {
+    const res = await fetch(`/api/questions?${params.toString()}`, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`Request failed with ${res.status}`);
+    const body = (await res.json()) as ApiResponse;
+    if (!Array.isArray(body.questions)) throw new Error('Malformed response');
+    return body;
+  } catch (err) {
+    return {
+      source: 'local',
+      total: 0,
+      questions: [],
+      degraded: {
+        reason: 'network',
+        message: err instanceof Error ? err.message : 'Could not reach the question service.',
+      },
+    };
+  }
+}
+
+/**
+ * Load a bank for one or more subjects, asking the server per subject.
+ * `onProgress` fires as each subject lands so the UI can show real progress.
+ */
+export async function fetchExamQuestions(
+  subjects: string[],
+  opts: { count?: number; year?: number | string; onProgress?: (loaded: number, total: number) => void } = {},
+): Promise<QuestionResult> {
+  const perSubject = opts.count ?? 40;
+
+  const results = await Promise.all(
+    subjects.map((subject) => getQuestions({ subject, year: opts.year, count: perSubject })),
+  );
+
+  opts.onProgress?.(subjects.length, subjects.length);
+
+  const questions = results.flatMap((r) => r.questions);
+  const firstDegraded = results.find((r) => r.degraded)?.degraded;
+  const source = results.every((r) => r.source === 'local') ? 'local' : results[0]?.source ?? 'local';
+
+  return {
+    questions,
+    source: source as Question['source'],
+    degraded: firstDegraded,
+  };
+}
+
+/** Single-subject browse (used by the classroom list). */
+export async function fetchQuestions(opts: { subject?: string; year?: number | string; search?: string } = {}): Promise<Question[]> {
+  const body = await getQuestions({ subject: opts.subject, year: opts.year, count: 60 });
+  const search = opts.search?.trim().toLowerCase();
+  const list = search
+    ? body.questions.filter((q) => q.questionText.toLowerCase().includes(search))
+    : body.questions;
+  return list;
+}
+
+/** Same as fetchQuestions but returns the source report too. */
+export async function fetchQuestionsWithStatus(opts: {
+  subject?: string;
+  year?: number | string;
+} = {}): Promise<ApiResponse> {
+  return getQuestions({ subject: opts.subject, year: opts.year, count: 60 });
+}
+
+export interface NewsPostLite {
+  id: string;
+  title: string;
+  category: string;
+  schoolName: string;
+  date: string;
+  commentsCount: number;
+  summary: string;
+}
+
+export async function fetchNewsPosts(): Promise<NewsPostLite[]> {
+  if (!isSupabaseConfigured || !supabase) return [];
 
   const { data, error } = await supabase
     .from('news_posts')
     .select('*')
-    .order('published_at', { ascending: false });
+    .order('published_at', { ascending: false })
+    .limit(30);
 
-  if (error || !data || data.length === 0) return NEWS_POSTS;
+  if (error || !data) return [];
 
   return data.map((row) => ({
     id: row.id,
     title: row.title,
-    category: row.category as NewsPost['category'],
+    category: row.category,
     schoolName: row.school_name || 'AceUTME',
     date: new Date(row.published_at).toLocaleDateString('en-NG', {
       month: 'short',
@@ -52,3 +129,5 @@ export async function fetchNewsPosts(): Promise<NewsPost[]> {
     summary: row.summary,
   }));
 }
+
+export const LOCAL_SEED_COUNT = QUESTIONS.length;

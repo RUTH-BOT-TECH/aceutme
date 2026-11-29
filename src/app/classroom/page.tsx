@@ -3,27 +3,46 @@
 import { useState, useMemo, useEffect } from 'react';
 import { BookOpen, Search, Eye, EyeOff, MessageSquare, Send } from 'lucide-react';
 import { QUESTIONS, SUBJECTS, Question } from '@/data/mockData';
-import { fetchQuestions } from '@/lib/queries';
+import { fetchQuestionsWithStatus } from '@/lib/queries';
 
 export default function ClassroomPage() {
   const [selectedSubject, setSelectedSubject] = useState<string>('All');
   const [selectedYear, setSelectedYear] = useState<string>('All');
   const [search, setSearch] = useState('');
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
-  const [comments, setComments] = useState<Record<string, { author: string; text: string }[]>>({
-    'eng-1': [
-      {
-        author: 'Amina B.',
-        text: 'Rule of proximity! Always match the verb to the noun closest to it after "nor".',
-      },
-    ],
-  });
+  // Comments start empty — seeded "student" comments are fake engagement.
+  const [comments, setComments] = useState<Record<string, { author: string; text: string }[]>>({});
   const [commentInput, setCommentInput] = useState<Record<string, string>>({});
   const [questionsBank, setQuestionsBank] = useState<Question[]>(QUESTIONS);
+  const [loading, setLoading] = useState(false);
+  const [degraded, setDegraded] = useState<{ reason: string; message: string } | null>(null);
 
+  // Re-query the server whenever the subject changes — the bank is far too
+  // large to load once and filter in the browser.
   useEffect(() => {
-    fetchQuestions().then(setQuestionsBank);
-  }, []);
+    let cancelled = false;
+    setLoading(true);
+
+    fetchQuestionsWithStatus({
+      subject: selectedSubject === 'All' ? undefined : selectedSubject,
+      year: selectedYear === 'All' ? undefined : selectedYear,
+    })
+      .then((res) => {
+        if (cancelled) return;
+        if (res.questions.length > 0) setQuestionsBank(res.questions);
+        setDegraded(res.degraded ?? null);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setDegraded({ reason: 'network', message: err instanceof Error ? err.message : 'Load failed.' });
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedSubject, selectedYear]);
 
   const filteredQuestions = useMemo(() => {
     return questionsBank.filter((q) => {

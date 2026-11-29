@@ -14,7 +14,7 @@ import {
   Award,
 } from 'lucide-react';
 import { QUESTIONS, SUBJECTS, Question } from '@/data/mockData';
-import { fetchQuestions } from '@/lib/queries';
+import { fetchExamQuestions } from '@/lib/queries';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 
 type Phase = 'setup' | 'exam' | 'results';
@@ -33,16 +33,44 @@ export default function CbtSimulatorPage() {
   // Exam state
   const [activeSubject, setActiveSubject] = useState<string>('Use of English');
   const [currentIndexInSubject, setCurrentIndexInSubject] = useState(0);
-  const [answers, setAnswers] = useState<Record<string, 'A' | 'B' | 'C' | 'D'>>({});
+  const [answers, setAnswers] = useState<Record<string, 'A' | 'B' | 'C' | 'D' | 'E'>>({});
   const [flagged, setFlagged] = useState<Record<string, boolean>>({});
   const [secondsLeft, setSecondsLeft] = useState(20 * 60);
   const [showCalc, setShowCalc] = useState(false);
   const [calcInput, setCalcInput] = useState('');
   const [questionsBank, setQuestionsBank] = useState<Question[]>(QUESTIONS);
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [bankSource, setBankSource] = useState<string>('local');
 
+  // Load one subject at a time from the server — never ship the whole bank.
   useEffect(() => {
-    fetchQuestions().then(setQuestionsBank);
-  }, []);
+    let cancelled = false;
+    setLoading(true);
+    setLoadError(null);
+
+    fetchExamQuestions(selectedSubjects, { count: 40 })
+      .then((res) => {
+        if (cancelled) return;
+        setBankSource(res.source ?? 'local');
+        if (res.questions.length > 0) {
+          setQuestionsBank(res.questions);
+        } else if (res.degraded) {
+          setLoadError(res.degraded.message);
+        }
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setLoadError(err instanceof Error ? err.message : 'Could not load questions.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedSubjects]);
 
   // Filter questions for selected subjects
   const examQuestionsBySubject = useMemo(() => {
@@ -345,12 +373,34 @@ export default function CbtSimulatorPage() {
               </button>
             </div>
 
+            {currentQuestion.passage ? (
+              <details open className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <summary className="cursor-pointer text-xs font-bold uppercase tracking-wide text-slate-500">
+                  Reading passage
+                </summary>
+                <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
+                  {currentQuestion.passage}
+                </p>
+              </details>
+            ) : null}
+
             <p className="mt-5 text-base font-medium leading-relaxed text-slate-900">
               {currentQuestion.questionText}
             </p>
 
+            {currentQuestion.imageUrl ? (
+              /* Diagram questions are unanswerable without the figure. */
+              <img
+                src={currentQuestion.imageUrl}
+                alt="Diagram for this question"
+                className="mt-4 max-h-72 w-auto rounded-xl border border-slate-200 bg-white p-2"
+              />
+            ) : null}
+
             <div className="mt-6 space-y-3">
-              {(['A', 'B', 'C', 'D'] as const).map((opt) => {
+              {(['A', 'B', 'C', 'D', 'E'] as const)
+                .filter((opt) => currentQuestion.options[opt])
+                .map((opt) => {
                 const selected = answers[currentQuestion.id] === opt;
                 return (
                   <button

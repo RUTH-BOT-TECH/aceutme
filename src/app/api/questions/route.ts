@@ -1,100 +1,95 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { QUESTIONS } from '@/data/mockData';
+import {
+  fetchAlocPage,
+  rowToQuestion,
+  subjectToSlug,
+  type Question,
+} from '@/lib/questions';
 
-const SUBJECT_MAP: Record<string, string> = {
-  'Use of English': 'english',
-  Mathematics: 'mathematics',
-  Biology: 'biology',
-  Chemistry: 'chemistry',
-  Physics: 'physics',
-  Economics: 'economics',
-  Government: 'government',
-};
 
+/**
+ * GET /api/questions?subject=Mathematics&year=2019&count=20&random=true
+ *
+ * Resolution order:
+ *   1. Supabase cache  (free, instant, survives ALOC being down)
+ *   2. ALOC live API   (costs credits — only used to fill or when cache is cold)
+ *   3. Local seed      (a handful of questions so the UI is never blank)
+ *
+ * Every response says which source answered, and why a better one did not.
+ */
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const subject = searchParams.get('subject') || 'Use of English';
-  const examType = searchParams.get('type') || 'utme';
   const year = searchParams.get('year');
+  const wantRandom = searchParams.get('random') !== 'false';
+  const count = Math.min(Math.max(Number(searchParams.get('count')) || 20, 1), 60);
 
-  const alocToken = process.env.ALOC_ACCESS_TOKEN;
-  const alocSubject = SUBJECT_MAP[subject] || subject.toLowerCase();
+  const slug = subjectToSlug(subject);
+  const yearNum = year && year !== 'All' ? Number(year) : undefined;
 
-  // 1. Try ALOC Nigeria Past Questions API if token is configured
-  if (alocToken) {
-    try {
-      const url = new URL('https://questions.aloc.ng/api/v2/m');
-      url.searchParams.set('subject', alocSubject);
-      url.searchParams.set('type', examType);
-      if (year && year !== 'All') url.searchParams.set('year', year);
-
-      const res = await fetch(url.toString(), {
-        headers: {
-          AccessToken: alocToken,
-          Accept: 'application/json',
-        },
-        next: { revalidate: 3600 },
-      });
-
-      if (res.ok) {
-        const json = await res.json();
-        const items = Array.isArray(json.data) ? json.data : [];
-        if (items.length > 0) {
-          const formatted = items.map((q: Record<string, unknown>) => {
-            const opts = (q.option as Record<string, string>) || {};
-            return {
-              id: String(q.id || Math.random()),
-              examType: examType.toUpperCase(),
-              subject,
-              year: Number(q.examyear) || 2024,
-              questionText: String(q.question || ''),
-              options: {
-                A: opts.a || '',
-                B: opts.b || '',
-                C: opts.c || '',
-                D: opts.d || '',
-              },
-              correctOption: String(q.answer || 'A').toUpperCase(),
-              explanation: String(q.solution || 'Review the core concept for this topic.'),
-            };
-          });
-          return NextResponse.json({ source: 'aloc', questions: formatted });
-        }
-      }
-    } catch {
-      // Fall through to Supabase
-    }
-  }
-
-  // 2. Fallback to Supabase database
+  // 1 ── Supabase cache
   if (isSupabaseConfigured && supabase) {
-    let query = supabase.from('questions').select('*').eq('subject', subject);
-    if (year && year !== 'All') {
-      query = query.eq('year', Number(year));
-    }
-    const { data, error } = await query.order('year', { ascending: false });
+    let query = supabase.from('questions').select('*').eq('subject', slug);
+    if (yearNum) query = query.eq('year', yearNum);
+
+    const { data, error } = await query.limit(400);
+
     if (!error && data && data.length > 0) {
-      const formatted = data.map((row) => ({
-        id: row.id,
-        examType: row.exam_type,
-        subject: row.subject,
-        year: row.year,
-        questionText: row.question_text,
-        options: {
-          A: row.option_a,
-          B: row.option_b,
-          C: row.option_c,
-          D: row.option_d,
-        },
-        correctOption: row.correct_option,
-        explanation: row.explanation,
-      }));
-      return NextResponse.json({ source: 'supabase', questions: formatted });
+      const cached = data
+        .map((row) => rowToQuestion(row as Record<string, unknown>))
+        .filter((q): q is Question => q !== null);
+
+      if (cached.length > 0) {
+        // Shuffle server-side so two students never see the same order.
+        const pool = wantRandom ? shuffle(cached) : cached;
+        return NextResponse.json({
+          source: 'supabase',
+          total: cached.length,
+          questions: pool.slice(0, count),
+        });
+      }
     }
   }
 
-  // 3. Final fallback to local data
-  const local = QUESTIONS.filter((q) => q.subject === subject);
-  return NextResponse.json({ source: 'local', questions: local });
+  // 2 ── ALOC live
+  const live = await fetchAlocPage({ subject, year: yearNum, limit: 15 });
+
+  if (live.questions.length > 0) {
+    const pool = wantRandom ? shuffle(live.questions) : live.questions;
+    return NextResponse.json({
+      source: 'aloc',
+      total: live.questions.length,
+      questions: pool.slice(0, count),
+    });
+  }
+
+  // 3 ── Local seed, with the real reason surfaced
+  const local = QUESTIONS.filter((q) => q.subject === subject).map((q) => ({
+    ...q,
+    source: 'local' as const,
+  }));
+
+  return NextResponse.json(
+    {
+      source: 'local',
+      total: local.length,
+      questions: local,
+      degraded: live.degraded ?? {
+        reason: 'empty',
+        message: 'No cached questions and ALOC returned none.',
+      },
+    },
+    { status: 200 },
+  );
+}
+
+function shuffle<T>(arr: T[]): T[] {
+  const out = [...arr];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
 }

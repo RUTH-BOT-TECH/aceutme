@@ -19,7 +19,7 @@ export default function HomePage() {
       <div className="bg-amber-400 px-4 py-2 text-center text-xs font-bold text-emerald-950 sm:text-sm">
         <span className="inline-flex items-center gap-1.5">
           <Sparkles className="h-4 w-4" />
-          AceUTME CBT Challenge Season 11 is LIVE — Score 320+ in our weekly mock to win scholarships!
+          Free CBT practice, no sign-up. Real JAMB past questions, timed like the exam hall.
         </span>
       </div>
 
@@ -180,25 +180,37 @@ export default function HomePage() {
             </div>
 
             <div className="mt-4 divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white shadow-sm">
-              {NEWS_POSTS.map((post) => (
-                <Link
-                  key={post.id}
-                  href="/news"
-                  className="block p-5 transition hover:bg-slate-50"
-                >
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="rounded-md bg-emerald-100 px-2 py-0.5 font-bold text-emerald-800">
-                      {post.category}
-                    </span>
-                    <span className="font-semibold text-slate-500">{post.schoolName}</span>
-                    <span className="text-slate-400">• {post.date}</span>
-                  </div>
-                  <h3 className="mt-2 text-base font-bold text-slate-900 hover:text-emerald-700">
-                    {post.title}
-                  </h3>
-                  <p className="mt-1 text-sm text-slate-600 line-clamp-2">{post.summary}</p>
-                </Link>
-              ))}
+              {NEWS_POSTS.length === 0 ? (
+                <div className="p-8 text-center">
+                  <p className="text-base font-extrabold text-slate-900">No verified news yet</p>
+                  <p className="mx-auto mt-1.5 max-w-sm text-sm leading-relaxed text-slate-600">
+                    This feed only carries announcements we can trace to an official source. We do not
+                    invent admission news — a wrong cut-off mark can cost someone a year.
+                  </p>
+                  <a
+                    href="https://www.jamb.gov.ng"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-800"
+                  >
+                    Check JAMB directly →
+                  </a>
+                </div>
+              ) : (
+                NEWS_POSTS.map((post) => (
+                  <Link key={post.id} href="/news" className="block p-5 transition hover:bg-slate-50">
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <span className="rounded-md bg-emerald-100 px-2 py-0.5 font-bold text-emerald-800">
+                        {post.category}
+                      </span>
+                      <span className="font-semibold text-slate-500">{post.schoolName}</span>
+                      <span className="text-slate-400">• {post.date}</span>
+                    </div>
+                    <h3 className="mt-2 text-base font-bold text-slate-900 hover:text-emerald-700">{post.title}</h3>
+                    <p className="mt-1 text-sm text-slate-600 line-clamp-2">{post.summary}</p>
+                  </Link>
+                ))
+              )}
             </div>
           </div>
 
@@ -219,38 +231,33 @@ export default function HomePage() {
 
             <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
               <div className="space-y-3">
-                {LEADERBOARD.map((entry) => (
-                  <div
-                    key={entry.rank}
-                    className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/70 p-3"
-                  >
-                    <div className="flex items-center gap-3">
-                      <span
-                        className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-extrabold ${
-                          entry.rank === 1
-                            ? 'bg-amber-400 text-emerald-950'
-                            : entry.rank === 2
-                            ? 'bg-slate-300 text-slate-800'
-                            : entry.rank === 3
-                            ? 'bg-amber-700 text-white'
-                            : 'bg-slate-200 text-slate-700'
-                        }`}
-                      >
-                        #{entry.rank}
-                      </span>
-                      <div>
-                        <p className="text-sm font-bold text-slate-900">{entry.name}</p>
-                        <p className="text-xs text-slate-500">{entry.school}</p>
+                {LEADERBOARD.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center">
+                    <p className="text-sm font-extrabold text-slate-900">No scores recorded yet</p>
+                    <p className="mx-auto mt-1.5 max-w-xs text-xs leading-relaxed text-slate-600">
+                      This table fills with real results as students finish mock exams. Nothing here is
+                      pre-filled — a leaderboard nobody earned is just decoration.
+                    </p>
+                  </div>
+                ) : (
+                  LEADERBOARD.map((entry) => (
+                    <div key={entry.rank} className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+                      <div className="flex items-center gap-3">
+                        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-200 text-xs font-extrabold text-slate-700">
+                          #{entry.rank}
+                        </span>
+                        <div>
+                          <p className="text-sm font-bold text-slate-900">{entry.name}</p>
+                          <p className="text-xs text-slate-500">{entry.school}</p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-sm font-extrabold text-emerald-700">{entry.score}/400</p>
+                        <p className="text-[11px] text-slate-400">{entry.timeTaken}</p>
                       </div>
                     </div>
-                    <div className="text-right">
-                      <p className="text-sm font-extrabold text-emerald-700">
-                        {entry.score}/400
-                      </p>
-                      <p className="text-[11px] text-slate-400">{entry.timeTaken}</p>
-                    </div>
-                  </div>
-                ))}
+                  ))
+                )}
               </div>
             </div>
           </div>

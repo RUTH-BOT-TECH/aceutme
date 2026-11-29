@@ -1,18 +1,8 @@
-export interface Question {
-  id: string;
-  examType: 'JAMB' | 'WAEC' | 'NECO';
-  subject: string;
-  year: number;
-  questionText: string;
-  options: {
-    A: string;
-    B: string;
-    C: string;
-    D: string;
-  };
-  correctOption: 'A' | 'B' | 'C' | 'D';
-  explanation: string;
-}
+import type { Question } from '@/lib/questions';
+
+// One Question type for the whole app lives in @/lib/questions.
+// Re-exported here so existing imports keep working.
+export type { Question };
 
 export interface NewsPost {
   id: string;
@@ -33,15 +23,7 @@ export interface LeaderboardEntry {
   timeTaken: string;
 }
 
-export const SUBJECTS = [
-  'Use of English',
-  'Mathematics',
-  'Biology',
-  'Chemistry',
-  'Physics',
-  'Economics',
-  'Government',
-] as const;
+export { SUBJECTS } from '@/lib/questions';
 
 export const QUESTIONS: Question[] = [
   // Use of English
@@ -350,98 +332,10 @@ export const QUESTIONS: Question[] = [
   },
 ];
 
-export const NEWS_POSTS: NewsPost[] = [
-  {
-    id: 'news-1',
-    title: 'JAMB CAPS 2026/2027: How to Monitor & Accept Your Admission Offer',
-    category: 'JAMB CAPS',
-    schoolName: 'JAMB Official',
-    date: 'Nov 29, 2026',
-    commentsCount: 142,
-    summary:
-      'Step-by-step guide to checking your admission status on JAMB CAPS, uploading your O’Level results, and accepting your offer before the deadline.',
-  },
-  {
-    id: 'news-2',
-    title: 'UNILAG Releases 2026/2027 Merit Admission List on Portal',
-    category: 'Admission List',
-    schoolName: 'University of Lagos (UNILAG)',
-    date: 'Nov 28, 2026',
-    commentsCount: 89,
-    summary:
-      'Candidates who participated in the UNILAG Post-UTME screening can now check their merit admission status on the university portal and JAMB CAPS.',
-  },
-  {
-    id: 'news-3',
-    title: 'OAU Ile-Ife Announces Post-UTME Screening Cut-Off Marks for 2026/2027',
-    category: 'Post-UTME',
-    schoolName: 'Obafemi Awolowo University (OAU)',
-    date: 'Nov 27, 2026',
-    commentsCount: 64,
-    summary:
-      'Obafemi Awolowo University has published departmental cut-off marks for Medicine, Law, Engineering, and Social Sciences.',
-  },
-  {
-    id: 'news-4',
-    title: 'AceUTME CBT Challenge Season 11 — Win Scholarships & Data Bundles!',
-    category: 'Noticeboard',
-    schoolName: 'AceUTME',
-    date: 'Nov 26, 2026',
-    commentsCount: 310,
-    summary:
-      'Compete in our weekly timed 4-subject JAMB CBT Challenge. Top 10 scorers every Sunday win cash prizes and free exam prep access.',
-  },
-  {
-    id: 'news-5',
-    title: 'UI Ibadan Opens Portal for O’Level Result Verification & Clearance',
-    category: 'Noticeboard',
-    schoolName: 'University of Ibadan (UI)',
-    date: 'Nov 25, 2026',
-    commentsCount: 41,
-    summary:
-      'Newly admitted UI candidates are advised to upload their WAEC/NECO scratch card details for online clearance.',
-  },
-];
+// News is published only when it can be traced to an official source.
+// Empty is the honest default: a wrong cut-off mark can cost a student a year.
+export const NEWS_POSTS: NewsPost[] = [];
 
-export const LEADERBOARD: LeaderboardEntry[] = [
-  {
-    rank: 1,
-    name: 'Chinedu Okafor',
-    school: 'UNILAG Aspirant (Medicine)',
-    score: 368,
-    subjects: ['English', 'Biology', 'Chemistry', 'Physics'],
-    timeTaken: '42m 15s',
-  },
-  {
-    rank: 2,
-    name: 'Amina Bello',
-    school: 'ABU Zaria Aspirant (Computer Eng.)',
-    score: 354,
-    subjects: ['English', 'Mathematics', 'Physics', 'Chemistry'],
-    timeTaken: '47m 08s',
-  },
-  {
-    rank: 3,
-    name: 'Tobiloba Adeyemi',
-    school: 'OAU Aspirant (Law)',
-    score: 342,
-    subjects: ['English', 'Government', 'Economics', 'Literature'],
-    timeTaken: '39m 50s',
-  },
-  {
-    rank: 4,
-    name: 'Favour Nwosu',
-    school: 'UNN Aspirant (Pharmacy)',
-    score: 336,
-    subjects: ['English', 'Biology', 'Chemistry', 'Physics'],
-    timeTaken: '51m 22s',
-  },
-  {
-    rank: 5,
-    name: 'Ibrahim Musa',
-    school: 'UI Aspirant (Economics)',
-    score: 328,
-    subjects: ['English', 'Mathematics', 'Economics', 'Government'],
-    timeTaken: '44m 10s',
-  },
-];
+// Real leaderboard rows come from public.cbt_attempts where is_public = true.
+// Never seed this with invented names and scores.
+export const LEADERBOARD: LeaderboardEntry[] = [];
