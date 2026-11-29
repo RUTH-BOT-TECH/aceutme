@@ -131,3 +131,33 @@ export async function fetchNewsPosts(): Promise<NewsPostLite[]> {
 }
 
 export const LOCAL_SEED_COUNT = QUESTIONS.length;
+
+export interface LeaderboardRow {
+  rank: number;
+  displayName: string;
+  totalScore: number;
+  maxScore: number;
+  subjects: string[];
+  timeTakenSeconds: number;
+}
+
+/**
+ * Real leaderboard from public.cbt_attempts via the public_leaderboard RPC.
+ * Returns only opt-in rows and only public columns — no user ids, no emails.
+ * Empty is the honest default; the UI says so rather than inventing names.
+ */
+export async function fetchLeaderboard(limit = 10): Promise<LeaderboardRow[]> {
+  if (!isSupabaseConfigured || !supabase) return [];
+
+  const { data, error } = await supabase.rpc('public_leaderboard', { lim: limit });
+  if (error || !data) return [];
+
+  return (data as Record<string, unknown>[]).map((row) => ({
+    rank: Number(row.rank) || 0,
+    displayName: String(row.display_name ?? 'Anonymous'),
+    totalScore: Number(row.total_score) || 0,
+    maxScore: Number(row.max_score) || 400,
+    subjects: Array.isArray(row.subjects) ? (row.subjects as string[]) : [],
+    timeTakenSeconds: Number(row.time_taken_seconds) || 0,
+  }));
+}

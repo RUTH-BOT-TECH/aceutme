@@ -1,3 +1,5 @@
+'use client';
+
 import Link from 'next/link';
 import {
   MonitorPlay,
@@ -10,9 +12,24 @@ import {
   Sparkles,
   GraduationCap,
 } from 'lucide-react';
-import { NEWS_POSTS, LEADERBOARD } from '@/data/mockData';
+import { useEffect, useState } from 'react';
+import { NEWS_POSTS } from '@/data/mockData';
+import { fetchLeaderboard, type LeaderboardRow } from '@/lib/queries';
 
 export default function HomePage() {
+  // Real results only — the RPC returns opt-in rows and public columns.
+  const [leaderboard, setLeaderboard] = useState<LeaderboardRow[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchLeaderboard(5).then((rows) => {
+      if (!cancelled) setLeaderboard(rows);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   return (
     <div className="pb-16">
       {/* Top Announcement Bar */}
@@ -231,7 +248,7 @@ export default function HomePage() {
 
             <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
               <div className="space-y-3">
-                {LEADERBOARD.length === 0 ? (
+                {leaderboard.length === 0 ? (
                   <div className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center">
                     <p className="text-sm font-extrabold text-slate-900">No scores recorded yet</p>
                     <p className="mx-auto mt-1.5 max-w-xs text-xs leading-relaxed text-slate-600">
@@ -240,20 +257,37 @@ export default function HomePage() {
                     </p>
                   </div>
                 ) : (
-                  LEADERBOARD.map((entry) => (
-                    <div key={entry.rank} className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+                  leaderboard.map((entry) => (
+                    <div
+                      key={entry.rank}
+                      className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/70 p-3"
+                    >
                       <div className="flex items-center gap-3">
-                        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-200 text-xs font-extrabold text-slate-700">
+                        <span
+                          className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-extrabold ${
+                            entry.rank === 1
+                              ? 'bg-amber-400 text-emerald-950'
+                              : entry.rank === 2
+                              ? 'bg-slate-300 text-slate-800'
+                              : entry.rank === 3
+                              ? 'bg-amber-700 text-white'
+                              : 'bg-slate-200 text-slate-700'
+                          }`}
+                        >
                           #{entry.rank}
                         </span>
                         <div>
-                          <p className="text-sm font-bold text-slate-900">{entry.name}</p>
-                          <p className="text-xs text-slate-500">{entry.school}</p>
+                          <p className="text-sm font-bold text-slate-900">{entry.displayName}</p>
+                          <p className="text-xs text-slate-500">{entry.subjects.join(', ')}</p>
                         </div>
                       </div>
                       <div className="text-right">
-                        <p className="text-sm font-extrabold text-emerald-700">{entry.score}/400</p>
-                        <p className="text-[11px] text-slate-400">{entry.timeTaken}</p>
+                        <p className="text-sm font-extrabold text-emerald-700">
+                          {entry.totalScore}/{entry.maxScore}
+                        </p>
+                        <p className="text-[11px] text-slate-400">
+                          {Math.floor(entry.timeTakenSeconds / 60)}m {entry.timeTakenSeconds % 60}s
+                        </p>
                       </div>
                     </div>
                   ))

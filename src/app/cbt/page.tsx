@@ -42,6 +42,9 @@ export default function CbtSimulatorPage() {
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [bankSource, setBankSource] = useState<string>('local');
+  // Opt-in leaderboard. Off by default; the student chooses.
+  const [publishScore, setPublishScore] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   // Load one subject at a time from the server — never ship the whole bank.
   useEffect(() => {
@@ -148,6 +151,7 @@ export default function CbtSimulatorPage() {
       subjectScores,
       timeTakenSeconds: durationMinutes * 60 - secondsLeft,
       createdAt: new Date().toISOString(),
+      isPublic: publishScore,
     };
 
     // Save locally for Dashboard
@@ -158,15 +162,24 @@ export default function CbtSimulatorPage() {
       // ignore storage errors
     }
 
-    // Save to Supabase if configured
+    // Save to Supabase if configured.
+    // Column is `display_name` (there is no `student_name`), and `is_public`
+    // defaults to false — a result only reaches the leaderboard if the student
+    // opts in. Silent failures here were leaving the leaderboard permanently empty.
     if (isSupabaseConfigured && supabase) {
-      await supabase.from('cbt_attempts').insert({
-        student_name: attempt.studentName,
+      const { error } = await supabase.from('cbt_attempts').insert({
+        display_name: attempt.studentName,
         subjects: attempt.subjects,
         total_score: attempt.totalScore,
+        max_score: 400,
         subject_scores: attempt.subjectScores,
         time_taken_seconds: attempt.timeTakenSeconds,
+        is_public: attempt.isPublic,
       });
+
+      if (error) {
+        setSaveError(error.message);
+      }
     }
   };
 
@@ -217,9 +230,21 @@ export default function CbtSimulatorPage() {
                 type="text"
                 value={studentName}
                 onChange={(e) => setStudentName(e.target.value)}
-                placeholder="e.g. Chinedu Okafor"
+                placeholder="e.g. Ada"
                 className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-600 focus:outline-none"
               />
+              <label className="mt-2 flex cursor-pointer items-start gap-2">
+                <input
+                  type="checkbox"
+                  checked={publishScore}
+                  onChange={(e) => setPublishScore(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-700 focus:ring-emerald-600"
+                />
+                <span className="text-xs leading-relaxed text-slate-600">
+                  Show my score on the public leaderboard. Off by default — only your display name and
+                  score are published, never your account.
+                </span>
+              </label>
             </div>
 
             <div>
@@ -571,6 +596,15 @@ export default function CbtSimulatorPage() {
               <h1 className="text-2xl font-extrabold text-slate-900">
                 {studentName} — {totalScore} / 400
               </h1>
+              {saveError ? (
+                <p className="mt-1 text-xs font-semibold text-amber-700">
+                  Your result was saved on this device but not to the server: {saveError}
+                </p>
+              ) : publishScore ? (
+                <p className="mt-1 text-xs font-semibold text-emerald-700">
+                  Saved and published to the leaderboard.
+                </p>
+              ) : null}
             </div>
           </div>
 
