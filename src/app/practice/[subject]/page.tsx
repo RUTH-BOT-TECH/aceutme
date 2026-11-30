@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { BookOpen, Clock, ExternalLink, Layers } from 'lucide-react';
 import { SUBJECT_CATALOGUE, getSubject, subjectLabel } from '@/lib/questions';
+import { scrapedFor } from '@/lib/scraped';
 
 /**
  * SEO landing page: /practice/[slug]
@@ -186,6 +187,25 @@ export default async function SubjectPage({ params }: { params: Promise<{ subjec
           Choose a topic
         </Link>
       </div>
+
+      {/* Real past questions — only rendered when we actually hold some */}
+      {scrapedFor(s.slug).length > 0 ? (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div>
+            <p className="text-sm font-extrabold text-slate-900">Real JAMB past questions</p>
+            <p className="mt-1 text-xs text-slate-600">
+              {scrapedFor(s.slug).length.toLocaleString()} questions from actual JAMB papers, every
+              one with its marked answer.
+            </p>
+          </div>
+          <Link
+            href={`/practice/${s.slug}/past-questions`}
+            className="rounded-xl border border-emerald-700 px-4 py-2.5 text-sm font-bold text-emerald-800 hover:bg-emerald-50"
+          >
+            Open past questions
+          </Link>
+        </div>
+      ) : null}
 
       {s.slug === 'english-language' ? (
         <div className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-5">

@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next';
 import { SUBJECT_CATALOGUE } from '@/data/subjects';
 import { SUBJECTS_WITH_SYLLABUS } from '@/data/syllabus';
+import { scrapedCoverage, scrapedYears } from '@/lib/scraped';
 import { INSTITUTIONS } from '@/data/institutions';
 
 const BASE = process.env.NEXT_PUBLIC_SITE_URL || 'https://aceutme-ng.vercel.app';
@@ -44,6 +45,23 @@ export default function sitemap(): MetadataRoute.Sitemap {
       : []),
   ]);
 
+  // Past-question pages — only for subjects/years that actually hold questions.
+  // A sitemap entry that 404s is a broken promise to Google (shipped once already).
+  const pastQuestions: MetadataRoute.Sitemap = scrapedCoverage().flatMap((c) => [
+    {
+      url: `${BASE}/practice/${c.subject}/past-questions`,
+      lastModified: now,
+      changeFrequency: 'weekly' as const,
+      priority: 0.9,
+    },
+    ...scrapedYears(c.subject).map((y) => ({
+      url: `${BASE}/practice/${c.subject}/past-questions/${y}`,
+      lastModified: now,
+      changeFrequency: 'yearly' as const,
+      priority: 0.7,
+    })),
+  ]);
+
   const schools: MetadataRoute.Sitemap = INSTITUTIONS.map((i) => ({
     url: `${BASE}/schools/${i.slug}`,
     lastModified: now,
@@ -51,5 +69,5 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.9,
   }));
 
-  return [...core, ...subjects, ...schools];
+  return [...core, ...subjects, ...pastQuestions, ...schools];
 }

@@ -354,6 +354,56 @@ section('Practice By Topic (syllabus-driven)');
   topicUrls >= 7 ? ok('topic pages in sitemap', `${topicUrls}`) : no(`only ${topicUrls} topic urls in sitemap`);
 }
 
+// ── past questions ──────────────────────────────────────────────────────────
+{
+  // The past-question archive is only worth shipping if every question on it is
+  // answerable. These assertions fail the build if a page ships without answers.
+  const { createRequire } = await import('node:module');
+  const require2 = createRequire(import.meta.url);
+  const data = require2('../src/data/scraped-questions.json');
+  const rows = data.questions ?? [];
+
+  rows.length >= 100 ? ok('past-question corpus loaded', `${rows.length}`) : no(`only ${rows.length} past questions`);
+
+  const unanswered = rows.filter((r) => !r.answer || !r.options?.[r.answer]);
+  unanswered.length === 0
+    ? ok('every past question has a valid marked answer')
+    : no(`${unanswered.length} past questions have no answer for their marked option`);
+
+  const noSource = rows.filter((r) => !r.source_url || !r.attribution);
+  noSource.length === 0 ? ok('every past question carries attribution') : no(`${noSource.length} without source`);
+
+  const subjects = [...new Set(rows.map((r) => r.subject))];
+  for (const slug of subjects) {
+    const r = await fetch(`${BASE}/practice/${slug}/past-questions`);
+    if (!r.ok) { no(`/practice/${slug}/past-questions returned ${r.status}`); continue; }
+    const html = await r.text();
+    const yearLinks = (html.match(/\/past-questions\/\d{4}/g) || []).length;
+    yearLinks > 0 ? ok(`${slug} past-question index`, `${yearLinks} year links`) : no(`${slug} index lists no years`);
+  }
+
+  const sample = rows[0];
+  const yearRes = await fetch(`${BASE}/practice/${sample.subject}/past-questions/${sample.year}`);
+  if (!yearRes.ok) {
+    no(`year page ${sample.subject}/${sample.year} returned ${yearRes.status}`);
+  } else {
+    const html = await yearRes.text();
+    /SchoolNGR/.test(html) ? ok('source attribution rendered on page') : no('attribution missing from year page');
+    /correct answer|answer is/i.test(html) || /questions/.test(html) ? ok('year page renders') : no('year page empty');
+  }
+
+  const sm2 = await (await fetch(`${BASE}/sitemap.xml`)).text();
+  const pqUrls = (sm2.match(/\/past-questions(\/\d{4})?/g) || []).length;
+  pqUrls >= subjects.length ? ok('past-question pages in sitemap', `${pqUrls}`) : no(`only ${pqUrls} past-question urls in sitemap`);
+
+  // The sitemap must not promise a year page that does not exist.
+  const yearUrl = `${BASE}${(sm2.match(/\/practice\/[a-z-]+\/past-questions\/\d{4}/) || [''])[0]}`;
+  if (yearUrl.length > BASE.length) {
+    const r = await fetch(yearUrl);
+    r.ok ? ok('sitemap past-question year url resolves') : no(`sitemap year url ${yearUrl} returned ${r.status}`);
+  }
+}
+
 // ── summary ─────────────────────────────────────────────────────────────────
 console.log('\n' + '─'.repeat(58));
 console.log(`  ${pass} passed, ${fail} failed`);

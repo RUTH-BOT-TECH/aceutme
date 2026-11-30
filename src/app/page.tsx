@@ -13,6 +13,7 @@ import {
   GraduationCap,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { scrapedCoverage, SCRAPED_COUNT } from '@/lib/scraped';
 import { NEWS_POSTS } from '@/data/mockData';
 import { fetchLeaderboard, type LeaderboardRow } from '@/lib/queries';
 import { subjectLabel } from '@/lib/questions';
@@ -117,6 +118,46 @@ export default function HomePage() {
               </Link>
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* Real past questions — the archive people actually search for */}
+      <section className="mx-auto max-w-7xl px-4 pt-10 sm:px-6 lg:px-8">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="text-xl font-extrabold text-slate-900 sm:text-2xl">
+              Real JAMB past questions, {SCRAPED_COUNT.toLocaleString()} of them
+            </h2>
+            <p className="mt-1 max-w-2xl text-sm text-slate-600">
+              Harvested paper by paper from {scrapedCoverage().length} subjects, 2017&ndash;2025.
+              Every question shows the option JAMB marked correct &mdash; no question here is a
+              guess you cannot check.
+            </p>
+          </div>
+          <Link
+            href="/practice/mathematics/past-questions"
+            className="rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-800"
+          >
+            Browse by year
+          </Link>
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">
+          {scrapedCoverage()
+            .slice(0, 12)
+            .map((c) => (
+              <Link
+                key={c.subject}
+                href={`/practice/${c.subject}/past-questions`}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm transition hover:border-emerald-300 hover:bg-emerald-50/40"
+              >
+                <p className="truncate text-xs font-extrabold text-slate-900">
+                  {subjectLabel(c.subject)}
+                </p>
+                <p className="mt-0.5 text-[11px] font-semibold text-slate-500">
+                  {c.count} questions
+                </p>
+              </Link>
+            ))}
         </div>
       </section>
 
