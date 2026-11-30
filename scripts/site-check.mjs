@@ -317,10 +317,20 @@ section('JAMB 2026 set novel');
   res.ok ? ok('/novel reachable') : no(`/novel returned ${res.status}`);
   /Lekki Headmaster/.test(html) ? ok('names the prescribed novel') : no('novel not named');
   /Kabir Alabi Garba/.test(html) ? ok('names the author') : no('author missing');
-  // Must not silently publish invented questions for the set text.
-  /no practice questions on this page/i.test(html)
-    ? ok('explains why there are no unverified novel questions')
-    : no('novel page does not disclose its limits');
+
+  // It must be a study product, not a stub: summaries, questions, vocabulary.
+  const chapters = (html.match(/Key facts to remember/g) || []).length;
+  chapters >= 10 ? ok('chapter summaries present', `${chapters}`) : no(`only ${chapters} chapter summaries`);
+  /Practice questions with answers/.test(html) ? ok('practice questions section') : no('no questions section');
+  /Vocabulary from the novel/.test(html) ? ok('vocabulary section') : no('no vocabulary section');
+  /Timed novel test/.test(html) ? ok('timed test present') : no('no timed test');
+  /practice questions we write ourselves/i.test(html)
+    ? ok('discloses questions are ours, not official')
+    : no('provenance not disclosed');
+
+  // Answers must be real and derivable, never blank.
+  const answers = (html.match(/Why:<\/strong>/g) || []).length;
+  answers >= 20 ? ok('explanations rendered', `${answers}`) : no(`only ${answers} explanations`);
 }
 
 // ── summary ─────────────────────────────────────────────────────────────────
