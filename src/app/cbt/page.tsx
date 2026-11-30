@@ -174,6 +174,8 @@ export default function CbtSimulatorPage() {
     // defaults to false — a result only reaches the leaderboard if the student
     // opts in. Silent failures here were leaving the leaderboard permanently empty.
     if (isSupabaseConfigured && supabase) {
+      // user_id defaults to auth.uid() server-side. Passing it explicitly would
+      // let a signed-out client try to claim an identity it does not own.
       const { error } = await supabase.from('cbt_attempts').insert({
         display_name: attempt.studentName,
         subjects: attempt.subjects,

@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { LayoutDashboard, Trophy, Clock, MonitorPlay, Database } from 'lucide-react';
-import { isSupabaseConfigured } from '@/lib/supabase';
+import { LayoutDashboard, Trophy, Clock, MonitorPlay, Database, AlertTriangle } from 'lucide-react';
+import { isSupabaseConfigured, supabase } from '@/lib/supabase';
+import { subjectDisplay } from '@/lib/questions';
 
 interface Attempt {
   id: string;
@@ -17,14 +18,77 @@ interface Attempt {
 
 export default function DashboardPage() {
   const [attempts, setAttempts] = useState<Attempt[]>([]);
+  const [source, setSource] = useState<'cloud' | 'device' | 'signed-out'>('device');
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem('aceutme_attempts') || '[]');
-      setAttempts(saved);
-    } catch {
-      setAttempts([]);
-    }
+    let cancelled = false;
+
+    const fromDevice = () => {
+      try {
+        const saved = JSON.parse(localStorage.getItem('aceutme_attempts') || '[]');
+        if (!cancelled) setAttempts(Array.isArray(saved) ? saved : []);
+      } catch {
+        if (!cancelled) setAttempts([]);
+      }
+    };
+
+    (async () => {
+      // No Supabase, or not configured: local storage is the honest answer.
+      if (!isSupabaseConfigured || !supabase) {
+        fromDevice();
+        return;
+      }
+
+      const { data: auth } = await supabase.auth.getUser();
+      if (cancelled) return;
+
+      if (!auth?.user) {
+        // RLS only exposes this user's own rows, so there is nothing to read
+        // without a session. Say so rather than showing an empty table.
+        setSource('signed-out');
+        fromDevice();
+        return;
+      }
+
+      const { data, error } = await supabase
+        .from('cbt_attempts')
+        .select('id, display_name, subjects, total_score, subject_scores, time_taken_seconds, created_at')
+        .eq('user_id', auth.user.id)
+        .order('created_at', { ascending: false })
+        .limit(50);
+
+      if (cancelled) return;
+
+      if (error) {
+        // Never swallow this — a silent failure here looks like "no attempts".
+        setLoadError(error.message);
+        fromDevice();
+        return;
+      }
+
+      const rows: Attempt[] = (data ?? []).map((r) => ({
+        id: String(r.id),
+        studentName: r.display_name ?? 'Scholar',
+        subjects: Array.isArray(r.subjects) ? r.subjects : [],
+        totalScore: Number(r.total_score) || 0,
+        subjectScores: (r.subject_scores ?? {}) as Record<string, number>,
+        timeTakenSeconds: Number(r.time_taken_seconds) || 0,
+        createdAt: String(r.created_at ?? ''),
+      }));
+
+      setSource('cloud');
+      if (rows.length > 0) {
+        setAttempts(rows);
+      } else {
+        // Signed in but nothing saved yet; still show any device history.
+        fromDevice();
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const avgScore =
@@ -59,11 +123,24 @@ export default function DashboardPage() {
       <div className="mt-6 flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-900">
         <span className="flex items-center gap-2 font-semibold">
           <Database className="h-4 w-4 text-emerald-700" />
-          {isSupabaseConfigured
-            ? 'Connected to Supabase Cloud Database'
-            : 'Running in Instant Preview Mode (local storage). Add NEXT_PUBLIC_SUPABASE_URL & ANON_KEY to sync to Supabase.'}
+          {source === 'cloud'
+            ? 'Results synced to your account — available on any device'
+            : source === 'signed-out'
+              ? 'Showing results saved on this device. Sign in to keep your scores across devices.'
+              : isSupabaseConfigured
+                ? 'Showing results saved on this device'
+                : 'Local preview mode — add NEXT_PUBLIC_SUPABASE_URL & ANON_KEY to sync.'}
         </span>
       </div>
+
+      {loadError && (
+        <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>
+            <strong className="font-bold">Could not load your saved results:</strong> {loadError}
+          </span>
+        </div>
+      )}
 
       {/* Stats */}
       <div className="mt-6 grid gap-4 sm:grid-cols-3">
@@ -111,7 +188,7 @@ export default function DashboardPage() {
             >
               <div>
                 <p className="text-sm font-extrabold text-slate-900">
-                  {a.studentName} — {a.subjects.join(', ')}
+                  {a.studentName} — {a.subjects.map(subjectDisplay).join(', ')}
                 </p>
                 <p className="mt-1 flex items-center gap-2 text-xs text-slate-500">
                   <Clock className="h-3.5 w-3.5" />
