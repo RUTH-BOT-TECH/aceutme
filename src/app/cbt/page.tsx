@@ -16,6 +16,7 @@ import {
 import { QUESTIONS, Question } from '@/data/mockData';
 import { groupedCatalogue, SUBJECT_PRESETS, subjectDisplay, subjectLabel, TOTAL_QUESTIONS, type SubjectMeta } from '@/lib/questions';
 import { fetchExamQuestions } from '@/lib/queries';
+import RichText from '@/components/RichText';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 
 type Phase = 'setup' | 'exam' | 'results';
@@ -322,9 +323,9 @@ export default function CbtSimulatorPage() {
             <div className="mt-4 space-y-4">
               {groupedCatalogue().map((group) => (
                 <div key={group.key}>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                     {group.label}
-                    <span className="ml-1.5 font-normal normal-case tracking-normal text-slate-400">
+                    <span className="ml-1.5 font-normal normal-case tracking-normal text-slate-500">
                       — {group.blurb}
                     </span>
                   </p>
@@ -343,7 +344,7 @@ export default function CbtSimulatorPage() {
                             isSelected
                               ? 'border-emerald-600 bg-emerald-50 text-emerald-900'
                               : atLimit
-                              ? 'cursor-not-allowed border-slate-100 bg-slate-50 text-slate-400'
+                              ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-500'
                               : 'border-slate-200 bg-white text-slate-700 hover:border-emerald-300'
                           }`}
                         >
@@ -485,9 +486,10 @@ export default function CbtSimulatorPage() {
               </details>
             ) : null}
 
-            <p className="mt-5 text-base font-medium leading-relaxed text-slate-900">
-              {currentQuestion.questionText}
-            </p>
+            <RichText
+              text={currentQuestion.questionText}
+              className="mt-5 block text-base font-medium leading-relaxed text-slate-900"
+            />
 
             {currentQuestion.imageUrl ? (
               /* Diagram questions are unanswerable without the figure. */
@@ -524,7 +526,7 @@ export default function CbtSimulatorPage() {
                     >
                       {opt}
                     </span>
-                    <span>{currentQuestion.options[opt]}</span>
+                    <RichText text={currentQuestion.options[opt]} />
                   </button>
                 );
               })}
@@ -604,7 +606,7 @@ export default function CbtSimulatorPage() {
                   </h3>
                   <button
                     onClick={() => setShowCalc(false)}
-                    className="text-xs text-slate-400 hover:text-slate-600"
+                    className="text-xs text-slate-500 hover:text-slate-700"
                   >
                     Close
                   </button>
@@ -739,12 +741,16 @@ export default function CbtSimulatorPage() {
                     </span>
                   )}
                 </div>
-                <p className="mt-2 text-sm font-semibold text-slate-900">
-                  {q.questionText}
-                </p>
-                <p className="mt-2 rounded-lg bg-emerald-50 p-3 text-xs text-emerald-900">
-                  <strong>Explanation:</strong> {q.explanation}
-                </p>
+                <RichText
+                  text={q.questionText}
+                  className="mt-2 block text-sm font-semibold text-slate-900"
+                />
+                {q.explanation ? (
+                  <p className="mt-2 rounded-lg bg-emerald-50 p-3 text-xs text-emerald-900">
+                    <strong>Explanation:</strong>{' '}
+                    <RichText text={q.explanation} className="text-emerald-900" />
+                  </p>
+                ) : null}
               </div>
             );
           })}

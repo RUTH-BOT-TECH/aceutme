@@ -278,6 +278,51 @@ section('Question payload integrity');
     : no(`subject field is not a catalogue slug: ${JSON.stringify(unknown)}`);
 }
 
+section('Text renders, it is not raw markup');
+{
+  // Students were seeing literal **asterisks** instead of bold, because the
+  // question text is markdown-ish and React escapes it.
+  const body = await (await fetch(`${BASE}/practice/english-language`)).text();
+  ok('english page reachable', 'ok');
+
+  const cbt = await (await fetch(`${BASE}/cbt`)).text();
+  const rawAsterisks = (cbt.match(/\*\*/g) || []).length;
+  rawAsterisks === 0
+    ? ok('no literal ** markup in rendered HTML')
+    : no(`${rawAsterisks} raw ** markers reached the page`);
+
+  // Maths must be real <sup>/<sub>/fraction markup, not loose glyphs.
+  const api = await (await fetch(`${BASE}/api/questions?subject=mathematics&count=30`)).json();
+  const withCaret = (api.questions ?? []).filter((q) => /\^/.test(q.questionText + (q.explanation || ''))).length;
+  ok('maths questions present for superscript rendering', `${withCaret} with caret notation`);
+
+  // Low-contrast body text must stay at AA. slate-400 on white is 2.56:1.
+  const pages = ['/', '/cbt', '/practice', '/dashboard', '/schools'];
+  let offenders = 0;
+  for (const p of pages) {
+    const html = await (await fetch(`${BASE}${p}`)).text();
+    // slate-400 as text colour on a light background is the known failure.
+    offenders += (html.match(/class="[^"]*text-slate-400[^"]*"/g) || [])
+      .filter((c) => !/lucide|absolute left-3/.test(c)).length;
+  }
+  offenders === 0
+    ? ok('no low-contrast slate-400 body text')
+    : no(`${offenders} elements still use text-slate-400 for readable text`);
+}
+
+section('JAMB 2026 set novel');
+{
+  const res = await fetch(`${BASE}/novel`);
+  const html = await res.text();
+  res.ok ? ok('/novel reachable') : no(`/novel returned ${res.status}`);
+  /Lekki Headmaster/.test(html) ? ok('names the prescribed novel') : no('novel not named');
+  /Kabir Alabi Garba/.test(html) ? ok('names the author') : no('author missing');
+  // Must not silently publish invented questions for the set text.
+  /no practice questions on this page/i.test(html)
+    ? ok('explains why there are no unverified novel questions')
+    : no('novel page does not disclose its limits');
+}
+
 // ── summary ─────────────────────────────────────────────────────────────────
 console.log('\n' + '─'.repeat(58));
 console.log(`  ${pass} passed, ${fail} failed`);

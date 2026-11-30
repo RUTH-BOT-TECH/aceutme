@@ -34,7 +34,7 @@ export default function SchoolsPage() {
                   {school.shortName}
                 </p>
                 <p className="mt-0.5 text-xs text-slate-600">{school.name}</p>
-                <p className="mt-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                <p className="mt-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                   {school.type} · {school.state}
                 </p>
               </div>

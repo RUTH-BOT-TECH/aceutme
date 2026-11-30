@@ -31,6 +31,13 @@ export const NEWS_NOTE =
   'Admission and examination news is published only when it can be attributed to an official ' +
   'source. If no verified news is available, this page stays empty on purpose.';
 
+export const NOVEL_NOTE =
+  'Set-text questions for The Lekki Headmaster are not published here yet. The summaries and ' +
+  '“likely questions” circulating online are recollections written by third parties, not the ' +
+  'prescribed text, and some of them contradict each other. Rather than publish unverified ' +
+  'answers that could cost you marks, this page covers only facts we can confirm and points ' +
+  'you at the official copy. Read the novel itself — that is what examiners set questions on.';
+
 export const DISCLAIMER_SECTIONS = [
   { heading: 'Not affiliated with JAMB, WAEC or NECO', body: NON_AFFILIATION },
   { heading: 'Trademarks', body: TRADEMARK_NOTE },

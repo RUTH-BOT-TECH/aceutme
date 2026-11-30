@@ -152,7 +152,7 @@ export default function DashboardPage() {
           <p className="text-xs font-bold uppercase text-slate-500">Average Score</p>
           <p className="mt-2 text-3xl font-extrabold text-emerald-700">
             {avgScore}
-            <span className="text-sm font-normal text-slate-400">/400</span>
+            <span className="text-sm font-normal text-slate-500">/400</span>
           </p>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -160,7 +160,7 @@ export default function DashboardPage() {
           <p className="mt-2 flex items-center gap-2 text-3xl font-extrabold text-amber-500">
             <Trophy className="h-6 w-6" />
             {bestScore}
-            <span className="text-sm font-normal text-slate-400">/400</span>
+            <span className="text-sm font-normal text-slate-500">/400</span>
           </p>
         </div>
       </div>
@@ -199,7 +199,7 @@ export default function DashboardPage() {
               <div className="text-right">
                 <p className="text-xl font-extrabold text-emerald-700">
                   {a.totalScore}
-                  <span className="text-xs font-normal text-slate-400">/400</span>
+                  <span className="text-xs font-normal text-slate-500">/400</span>
                 </p>
               </div>
             </div>

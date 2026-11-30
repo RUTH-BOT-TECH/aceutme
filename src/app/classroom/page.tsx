@@ -5,6 +5,7 @@ import { BookOpen, Search, Eye, EyeOff, MessageSquare, Send } from 'lucide-react
 import { QUESTIONS, Question } from '@/data/mockData';
 import { groupedCatalogue, subjectDisplay } from '@/lib/questions';
 import { fetchQuestionsWithStatus } from '@/lib/queries';
+import RichText from '@/components/RichText';
 
 export default function ClassroomPage() {
   const [selectedSubject, setSelectedSubject] = useState<string>('All');
@@ -136,11 +137,11 @@ export default function ClassroomPage() {
                 <span className="rounded-md bg-emerald-100 px-2.5 py-1 font-bold text-emerald-800">
                   {q.examType} {q.year} • {subjectDisplay(q.subject)}
                 </span>
-                <span className="font-semibold text-slate-400">Question #{idx + 1}</span>
+                <span className="font-semibold text-slate-500">Question #{idx + 1}</span>
               </div>
 
               <p className="mt-3 text-base font-semibold text-slate-900">
-                {q.questionText}
+                <RichText text={q.questionText} />
               </p>
 
               <div className="mt-4 grid gap-2 sm:grid-cols-2">
@@ -156,7 +157,7 @@ export default function ClassroomPage() {
                       }`}
                     >
                       <span className="mr-2 font-bold">{opt}.</span>
-                      {q.options[opt]}
+                      <RichText text={q.options[opt]} />
                     </div>
                   );
                 })}
@@ -188,7 +189,9 @@ export default function ClassroomPage() {
               {isRevealed && (
                 <div className="mt-4 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-950">
                   <p className="font-bold">Correct Answer: Option {q.correctOption}</p>
-                  <p className="mt-1 text-emerald-900">{q.explanation}</p>
+                  <p className="mt-1 text-emerald-900">
+                    <RichText text={q.explanation} />
+                  </p>
                 </div>
               )}
 

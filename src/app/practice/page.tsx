@@ -46,7 +46,7 @@ export default function PracticeIndexPage() {
                       <p className="mt-1 text-xs text-slate-500">
                         {subject.questionCount.toLocaleString()} questions · {subject.minYear}–{subject.maxYear}
                       </p>
-                      <p className="mt-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                      <p className="mt-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                         {subject.exams.map((e) => (e === 'post_utme' ? 'Post-UTME' : e.toUpperCase())).join(' · ')}
                       </p>
                     </div>

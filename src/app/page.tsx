@@ -222,7 +222,7 @@ export default function HomePage() {
                         {post.category}
                       </span>
                       <span className="font-semibold text-slate-500">{post.schoolName}</span>
-                      <span className="text-slate-400">• {post.date}</span>
+                      <span className="text-slate-500">• {post.date}</span>
                     </div>
                     <h3 className="mt-2 text-base font-bold text-slate-900 hover:text-emerald-700">{post.title}</h3>
                     <p className="mt-1 text-sm text-slate-600 line-clamp-2">{post.summary}</p>
@@ -286,7 +286,7 @@ export default function HomePage() {
                         <p className="text-sm font-extrabold text-emerald-700">
                           {entry.totalScore}/{entry.maxScore}
                         </p>
-                        <p className="text-[11px] text-slate-400">
+                        <p className="text-[11px] text-slate-500">
                           {Math.floor(entry.timeTakenSeconds / 60)}m {entry.timeTakenSeconds % 60}s
                         </p>
                       </div>

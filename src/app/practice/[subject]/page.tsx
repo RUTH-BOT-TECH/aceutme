@@ -171,6 +171,26 @@ export default async function SubjectPage({ params }: { params: Promise<{ subjec
         </section>
       ) : null}
 
+      {s.slug === 'english-language' ? (
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-5">
+          <div>
+            <p className="text-sm font-extrabold text-amber-950">
+              Set novel for 2026: <em>The Lekki Headmaster</em>
+            </p>
+            <p className="mt-1 text-xs text-amber-900">
+              Comprehension and vocabulary come from the prescribed text. See what is covered and
+              how to study it.
+            </p>
+          </div>
+          <Link
+            href="/novel"
+            className="rounded-xl bg-amber-600 px-4 py-2 text-sm font-bold text-white hover:bg-amber-700"
+          >
+            Novel guide
+          </Link>
+        </div>
+      ) : null}
+
       <p className="mt-8 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs leading-relaxed text-slate-600">
         These are past-question style practice sets, not advance notice of any examination. Read the{' '}
         <Link href="/legal" className="font-semibold text-emerald-700 underline">

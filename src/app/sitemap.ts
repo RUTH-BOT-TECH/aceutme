@@ -13,7 +13,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   // cacheComponents and makes the sitemap unstable.
   const now = new Date('2026-01-01T00:00:00Z');
 
-  const core: MetadataRoute.Sitemap = ['', '/cbt', '/classroom', '/schools', '/practice', '/news', '/legal'].map(
+  const core: MetadataRoute.Sitemap = ['', '/cbt', '/classroom', '/novel', '/schools', '/practice', '/news', '/legal'].map(
     (path) => ({
       url: `${BASE}${path}`,
       lastModified: now,

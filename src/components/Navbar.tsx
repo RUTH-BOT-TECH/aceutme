@@ -3,11 +3,12 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
-import { Menu, X, MonitorPlay, BookOpen, Newspaper, LayoutDashboard } from 'lucide-react';
+import { Menu, X, MonitorPlay, BookOpen, BookMarked, Newspaper, LayoutDashboard } from 'lucide-react';
 
 const NAV_ITEMS = [
   { href: '/cbt', label: 'CBT Simulator', icon: MonitorPlay },
   { href: '/classroom', label: 'Classroom', icon: BookOpen },
+  { href: '/novel', label: '2026 Novel', icon: BookMarked },
   { href: '/news', label: 'News & CAPS', icon: Newspaper },
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
 ];
