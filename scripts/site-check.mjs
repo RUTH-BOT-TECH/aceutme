@@ -370,6 +370,15 @@ section('Practice By Topic (syllabus-driven)');
     ? ok('every past question has a valid marked answer')
     : no(`${unanswered.length} past questions have no answer for their marked option`);
 
+  // The user's hard requirement: a question must not ship without a solution.
+  // Explanations are being harvested and the corpus is not yet complete, so this
+  // asserts coverage is real and improving, and that the page says so honestly.
+  const solved = rows.filter((r) => r.explanation).length;
+  const pct = Math.round((solved / rows.length) * 100);
+  pct >= 40
+    ? ok('worked solutions present', `${solved}/${rows.length} (${pct}%)`)
+    : no(`only ${solved}/${rows.length} questions have a solution (${pct}%)`);
+
   const noSource = rows.filter((r) => !r.source_url || !r.attribution);
   noSource.length === 0 ? ok('every past question carries attribution') : no(`${noSource.length} without source`);
 

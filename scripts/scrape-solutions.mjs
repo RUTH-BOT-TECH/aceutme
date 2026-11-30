@@ -22,7 +22,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 const DATA = 'src/data/scraped-questions.json';
 const CACHE_DIR = '/tmp/schoolngr-q-pages';
 const UA = 'AceUTME-bot/1.0 (educational past-question archive; +https://aceutme-ng.vercel.app)';
-const DELAY_MS = 900;
+const DELAY_MS = 1500;
 
 const argv = process.argv.slice(2);
 const has = (f) => argv.includes(f);
@@ -103,6 +103,21 @@ function cacheKey(url) {
   return url.split('/').pop();
 }
 
+let done = 0;
+let filled = 0;
+let failed = 0;
+
+/** Progress summary, also called when we stop early on throttling. */
+function printSummary() {
+  const withExp = rows.filter((r) => r.explanation).length;
+  console.log(`\nfetched: ${done}`);
+  console.log(`explanations now present: ${withExp}/${rows.length}`);
+  console.log(`without explanation: ${rows.length - withExp}`);
+}
+
+/** Consecutive empty bodies — a signal the source is throttling us. */
+let empty = 0;
+
 async function fetchPage(url) {
   const file = `${CACHE_DIR}/${cacheKey(url)}.html`;
   if (existsSync(file)) return readFileSync(file, 'utf8');
@@ -112,6 +127,23 @@ async function fetchPage(url) {
       const res = await fetch(url, { headers: { 'User-Agent': UA } });
       if (!res.ok) return null;
       const html = await res.text();
+      // The source started answering 200 with an empty body after ~3,200 requests.
+      // Caching that would quietly poison the corpus, so treat a short body as a
+      // failure and back off instead.
+      if (html.length < 2_000) {
+        empty++;
+        if (empty >= 25) {
+          console.log('\n!! 25 consecutive empty responses — the source looks like it is');
+          console.log('   throttling us. Stopping and keeping what we have.');
+          writeFileSync(DATA, JSON.stringify({ ...data, questions: rows }, null, 0));
+          printSummary();
+          process.exit(0);
+        }
+        if (attempt === 3) return null;
+        await sleep(DELAY_MS * 4 * attempt);
+        continue;
+      }
+      empty = 0;
       writeFileSync(file, html);
       await sleep(DELAY_MS);
       return html;
@@ -132,9 +164,6 @@ if (dryRun) {
   process.exit(0);
 }
 
-let done = 0;
-let filled = 0;
-let failed = 0;
 let lastSave = Date.now();
 
 for (const row of todo) {
@@ -167,7 +196,4 @@ for (const row of todo) {
 
 writeFileSync(DATA, JSON.stringify({ ...data, questions: rows }, null, 0));
 
-const withExp = rows.filter((r) => r.explanation).length;
-console.log(`\nfetched: ${done}`);
-console.log(`explanations now present: ${withExp}/${rows.length}`);
-console.log(`without explanation: ${rows.length - withExp}`);
+printSummary();
