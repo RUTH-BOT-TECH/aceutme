@@ -5,6 +5,7 @@ import { CalendarDays, ExternalLink, ShieldCheck } from 'lucide-react';
 import { subjectName } from '@/data/subjects';
 import { scrapedFor, scrapedIndex } from '@/lib/scraped';
 import PastQuestionDrill, { type PastQuestion } from '@/components/PastQuestionDrill';
+import PastQuestionList from '@/components/PastQuestionList';
 
 /**
  * /practice/[subject]/past-questions/[year]
@@ -95,6 +96,10 @@ export default async function YearPage({
       <div className="mt-5">
         <PastQuestionDrill questions={questions} subjectName={name} year={y} />
       </div>
+
+      {/* Server-rendered: the drill above is client-only, and the question text is
+          what these pages get found for. */}
+      <PastQuestionList questions={questions} subjectName={name} year={y} />
 
       <section className="mt-6 flex flex-wrap gap-2">
         <Link
