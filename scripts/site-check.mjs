@@ -333,6 +333,27 @@ section('JAMB 2026 set novel');
   answers >= 20 ? ok('explanations rendered', `${answers}`) : no(`only ${answers} explanations`);
 }
 
+section('Practice By Topic (syllabus-driven)');
+{
+  // Every subject with a syllabus must have a working topic page.
+  const withTopics = ['mathematics', 'english-language', 'physics', 'chemistry', 'biology', 'government', 'economics'];
+  for (const slug of withTopics) {
+    const r = await fetch(`${BASE}/practice/${slug}/topics`);
+    if (!r.ok) { no(`/practice/${slug}/topics returned ${r.status}`); continue; }
+    ok(`/practice/${slug}/topics reachable`);
+  }
+
+  const maths = await (await fetch(`${BASE}/practice/mathematics/topics`)).text();
+  const unlimited = (maths.match(/Unlimited/g) || []).length;
+  unlimited >= 8 ? ok('maths topics marked unlimited', `${unlimited}`) : no(`only ${unlimited} unlimited topics`);
+  /Number bases/.test(maths) ? ok('syllabus topics rendered') : no('no syllabus topics on page');
+
+  // Sitemap must carry the topic pages, or they are invisible to search.
+  const sm = await (await fetch(`${BASE}/sitemap.xml`)).text();
+  const topicUrls = (sm.match(/\/practice\/[a-z-]+\/topics/g) || []).length;
+  topicUrls >= 7 ? ok('topic pages in sitemap', `${topicUrls}`) : no(`only ${topicUrls} topic urls in sitemap`);
+}
+
 // ── summary ─────────────────────────────────────────────────────────────────
 console.log('\n' + '─'.repeat(58));
 console.log(`  ${pass} passed, ${fail} failed`);

@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next';
 import { SUBJECT_CATALOGUE } from '@/data/subjects';
+import { SUBJECTS_WITH_SYLLABUS } from '@/data/syllabus';
 import { INSTITUTIONS } from '@/data/institutions';
 
 const BASE = process.env.NEXT_PUBLIC_SITE_URL || 'https://aceutme-ng.vercel.app';
@@ -22,12 +23,26 @@ export default function sitemap(): MetadataRoute.Sitemap {
     }),
   );
 
-  const subjects: MetadataRoute.Sitemap = SUBJECT_CATALOGUE.map((s) => ({
-    url: `${BASE}/practice/${s.slug}`,
-    lastModified: now,
-    changeFrequency: 'weekly',
-    priority: 0.9,
-  }));
+  const subjects: MetadataRoute.Sitemap = SUBJECT_CATALOGUE.flatMap((s) => [
+    {
+      url: `${BASE}/practice/${s.slug}`,
+      lastModified: now,
+      changeFrequency: 'weekly',
+      priority: 0.9,
+    },
+    // Only subjects that actually have a syllabus page — a sitemap entry that
+    // 404s is a promise to Google we cannot keep.
+    ...(SUBJECTS_WITH_SYLLABUS.includes(s.slug)
+      ? [
+          {
+            url: `${BASE}/practice/${s.slug}/topics`,
+            lastModified: now,
+            changeFrequency: 'weekly' as const,
+            priority: 0.65,
+          },
+        ]
+      : []),
+  ]);
 
   const schools: MetadataRoute.Sitemap = INSTITUTIONS.map((i) => ({
     url: `${BASE}/schools/${i.slug}`,

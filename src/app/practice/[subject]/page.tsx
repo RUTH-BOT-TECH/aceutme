@@ -171,6 +171,22 @@ export default async function SubjectPage({ params }: { params: Promise<{ subjec
         </section>
       ) : null}
 
+      {/* Practice By Topic — the syllabus-driven drill */}
+      <div className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div>
+          <p className="text-sm font-extrabold text-slate-900">Practice By Topic</p>
+          <p className="mt-1 text-xs text-slate-600">
+            Drill one JAMB syllabus topic at a time, with fresh questions and worked answers.
+          </p>
+        </div>
+        <Link
+          href={`/practice/${s.slug}/topics`}
+          className="rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-800"
+        >
+          Choose a topic
+        </Link>
+      </div>
+
       {s.slug === 'english-language' ? (
         <div className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-5">
           <div>
